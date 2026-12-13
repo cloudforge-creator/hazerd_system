@@ -159,3 +159,70 @@ def test_async_notifier_stop_drains_pending_messages():
     assert notifier.stop(timeout=2.0)
     assert delivered == [f"message-{i}" for i in range(5)]
     assert notifier.q.unfinished_tasks == 0
+
+
+def test_whatsapp_routes_freeform_and_template():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from src.notifiers import WhatsAppChannel
+
+    client = Mock()
+    client.messages.create.return_value = SimpleNamespace(status="queued")
+    channel = WhatsAppChannel("sid", "token", "+14155238886",
+                              ["+923001234567"], ["+923001234568"], client=client)
+    assert channel.deliver("admin", "[WARNING] test", "details") == 1
+    client.messages.create.assert_called_once_with(
+        from_="whatsapp:+14155238886", to="whatsapp:+923001234567",
+        body="[WARNING] test\ndetails")
+    client.reset_mock()
+    channel.content_sid = "HXexample"
+    assert channel.deliver("user", "[CRITICAL] test", "line 1\nline 2") == 1
+    params = client.messages.create.call_args.kwargs
+    assert params["to"] == "whatsapp:+923001234568"
+    assert params["content_sid"] == "HXexample"
+    assert json.loads(params["content_variables"]) == {
+        "1": "[CRITICAL] test", "2": "line 1 line 2"}
+    assert "body" not in params
+    assert channel.deliver("unknown", "s", "b") == 0
+
+
+def test_whatsapp_invalid_number_and_provider_error():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from src.notifiers import WhatsAppChannel
+
+    client = Mock()
+    with pytest.raises(ValueError):
+        WhatsAppChannel("sid", "token", "03001234567", client=client)
+    channel = WhatsAppChannel("sid", "token", "+14155238886",
+                              ["+923001234567"], client=client)
+    client.messages.create.return_value = SimpleNamespace(status="failed")
+    with pytest.raises(RuntimeError, match="rejected"):
+        channel.deliver("admin", "s", "b")
+    client.messages.create.side_effect = OSError("private recipient information")
+    with pytest.raises(RuntimeError, match="request failed") as exc:
+        channel.deliver("admin", "s", "b")
+    assert "private recipient" not in str(exc.value)
+
+
+def test_whatsapp_loader_and_independent_email(tmp_path, monkeypatch):
+    import src.notifiers as module
+    from unittest.mock import Mock
+
+    p = tmp_path / "notification.json"
+    p.write_text(json.dumps({
+        "email": {"enabled": True, "smtp_host": "smtp.gmail.com",
+                  "from": "sender@example.com", "admin_to": ["admin@example.com"]},
+        "whatsapp": {"enabled": True, "sid_env": "SID", "token_env": "TOKEN",
+                     "from": "+14155238886", "admin_to": ["+923001234567"]}}))
+    router, notes = module.load_notifiers(str(p), env={})
+    assert [c.name for c in router.channels] == ["email"]
+    assert any("whatsapp skipped" in note for note in notes)
+    real_channel = module.WhatsAppChannel
+    client = Mock()
+    monkeypatch.setattr(module, "WhatsAppChannel",
+                        lambda *a: real_channel(*a, client=client))
+    router, notes = module.load_notifiers(str(p), env={"SID": "sid", "TOKEN": "secret"})
+    assert [c.name for c in router.channels] == ["email", "whatsapp"]
+    assert "whatsapp enabled" in notes
+    assert "secret" not in str(notes)

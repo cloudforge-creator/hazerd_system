@@ -1,0 +1,11 @@
+{
+  "whatsapp": {
+    "enabled": true,
+    "sid_env": "HAZARD_WA_SID",
+    "token_env": "HAZARD_WA_TOKEN",
+    "from": "+14155238886",
+    "admin_to": [],
+    "user_to": [],
+    "content_sid": null
+  }
+}

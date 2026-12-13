@@ -102,7 +102,7 @@ scripts\run_dashboard.bat --sim --scenario gas_leak --camera 0 --people
 - **Personnel (admin):** add people with consent, enrol photos or capture from the camera, disable/delete (templates + events removed).
 - **Safety link:** a person inside a hazard zone while the system is WARNING/CRITICAL triggers an `[EMERGENCY]` notification naming them.
 - **Accuracy:** `python -m ml.eval_faces` measures YOUR false-accept rate and suggests the threshold. Face accuracy has NOT been measured on real faces yet.
-- **Notifications:** Telegram / e-mail / webhook via `data/notifications.json` + environment variables; queued in a background thread.
+- **Notifications:** Telegram / e-mail (Gmail SMTP) / WhatsApp (Twilio) / webhook via `data/notifications.json` + environment variables; queued in a background thread. See [notification setup](docs/NOTIFICATIONS.md) for independent and combined configurations.
 - **Users page (admin):** create, disable, set passwords; cannot disable yourself or the last admin.
 - **HTTP sensors:** `--http-ingest` + `arduino/esp32_http/esp32_http.ino` (ESP32 sketch untested on a board).
 

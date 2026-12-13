@@ -1,0 +1,15 @@
+{
+  "email": {
+    "enabled": true,
+    "smtp_host": "smtp.gmail.com",
+    "smtp_port": 587,
+    "use_tls": true,
+    "from": "sender@example.com",
+    "username_env": "HAZARD_SMTP_USER",
+    "password_env": "HAZARD_SMTP_PASS",
+    "admin_to": [
+      "admin@example.com"
+    ],
+    "user_to": []
+  }
+}

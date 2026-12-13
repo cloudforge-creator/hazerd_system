@@ -13,3 +13,8 @@ data/runtime_config.json
 *.db
 
 /data/notifications.json
+
+# Local notification recipient configuration; only example files are committed.
+/data/notifications.gmail.json
+/data/notifications.whatsapp.json
+/data/notifications.both.json

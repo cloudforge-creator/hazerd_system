@@ -1,4 +1,4 @@
-"""Notification channels (WBS 7.2): Telegram, e-mail, webhook, with audience routing.
+"""Notification channels (WBS 7.2): Telegram, e-mail, WhatsApp, webhook, with audience routing.
 
 * Secrets (bot token, SMTP password, webhook secret) come from ENVIRONMENT VARIABLES named in the config
   file, never from the file itself, so the config can be shared safely.
@@ -93,6 +93,54 @@ class WebhookChannel:
         return 1
 
 
+class WhatsAppChannel:
+    """Twilio WhatsApp sender; supports an approved two-variable template."""
+    name = "whatsapp"
+
+    def __init__(self, sid, token, sender, admin_to=(), user_to=(), content_sid=None,
+                 timeout=10.0, client=None):
+        self.sender = self._address(sender)
+        self.recipients = {"admin": [self._address(n) for n in admin_to],
+                           "user": [self._address(n) for n in user_to]}
+        self.content_sid = content_sid
+        if client is None:
+            from twilio.rest import Client
+            from twilio.http.http_client import TwilioHttpClient
+            client = Client(sid, token, http_client=TwilioHttpClient(timeout=timeout))
+        self.client = client
+
+    @staticmethod
+    def _address(number):
+        number = str(number).strip().removeprefix("whatsapp:")
+        digits = number[1:]
+        if (not number.startswith("+") or not digits.isascii() or not digits.isdigit()
+                or not 1 <= len(digits) <= 15 or digits.startswith("0")):
+            raise ValueError("WhatsApp numbers must use international E.164 format")
+        return "whatsapp:" + number
+
+    def deliver(self, audience: str, subject: str, body: str) -> int:
+        sent = 0
+        for number in self.recipients.get(audience, []):
+            params = {"from_": self.sender, "to": number}
+            if self.content_sid:
+                params["content_sid"] = self.content_sid
+                params["content_variables"] = json.dumps({
+                    "1": " ".join(subject.split())[:200] or "Hazard alert",
+                    "2": " ".join(body.split())[:1000] or "See monitoring dashboard",
+                })
+            else:
+                params["body"] = f"{subject}\n{body}"[:1600]
+            try:
+                message = self.client.messages.create(**params)
+            except Exception as exc:
+                # Provider exceptions can contain recipient details. Do not log them.
+                raise RuntimeError(f"WhatsApp request failed ({type(exc).__name__})") from None
+            if getattr(message, "status", None) in ("failed", "undelivered", "canceled"):
+                raise RuntimeError("WhatsApp provider rejected the message")
+            sent += 1  # Provider acceptance, not confirmed recipient delivery.
+        return sent
+
+
 class NotificationRouter:
     """Looks like a notifier (send(subject, body)); fans out to channels by audience."""
 
@@ -172,9 +220,10 @@ class AsyncNotifier:
 def load_notifiers(path: str, env=os.environ) -> tuple:
     """Build channels from the JSON config. Returns (router or None, status lines). Secrets come from env vars."""
     if not os.path.exists(path):
-        return None, [f"no notification config ({path}); copy data/notifications.example.json to enable Telegram/email/webhook"]
+        return None, [f"no notification config ({path}); copy data/notifications.example.json to enable Telegram/email/WhatsApp/webhook"]
     try:
-        cfg = json.load(open(path))
+        with open(path, encoding="utf-8-sig") as f:
+            cfg = json.load(f)
     except (OSError, ValueError) as exc:
         return None, [f"could not read {path}: {exc}"]
     channels, notes = [], []
@@ -202,4 +251,19 @@ def load_notifiers(path: str, env=os.environ) -> tuple:
             notes.append("webhook enabled")
         else:
             notes.append("webhook skipped: url must start with http(s)://")
+    wa = cfg.get("whatsapp", {})
+    if wa.get("enabled"):
+        sid = env.get(wa.get("sid_env", ""), "")
+        token = env.get(wa.get("token_env", ""), "")
+        if not (sid and token and wa.get("from")):
+            notes.append("whatsapp skipped: sender or credentials missing")
+        else:
+            try:
+                channels.append(WhatsAppChannel(sid, token, wa["from"], wa.get("admin_to", []),
+                                                wa.get("user_to", []), wa.get("content_sid")))
+                notes.append("whatsapp enabled")
+            except ImportError:
+                notes.append("whatsapp skipped: install requirements-notifications.txt")
+            except (ValueError, TypeError):
+                notes.append("whatsapp skipped: invalid configuration")
     return (NotificationRouter(channels) if channels else None), notes or ["notification config has no enabled channels"]
