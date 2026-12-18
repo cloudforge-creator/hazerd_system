@@ -28,3 +28,13 @@ data/runtime_config.json
 htmlcov/
 test-results/
 .hypothesis/
+
+# Local package/build output, deployment secrets, and private database backups
+build/
+dist/
+*.egg-info/
+/secrets/
+/data/backups/
+*.db-wal
+*.db-shm
+*.db-journal

@@ -18,6 +18,7 @@ A software-first industrial hazard-monitoring prototype that combines simulated 
 - [Technology stack](#technology-stack)
 - [Quick start](#quick-start)
 - [Running the system](#running-the-system)
+- [Container deployment](#container-deployment)
 - [Deterministic simulation and telemetry replay](#deterministic-simulation-and-telemetry-replay)
 - [Models and evaluation](#models-and-evaluation)
 - [Decision engine and response](#decision-engine-and-response)
@@ -183,6 +184,17 @@ The camera may be specified as an index (e.g. `0`), video path or image director
 
 The serial mode (`--port COM3`) and HTTP mode (`--http-ingest --dashboard` with a separate device key) are **hardware-dependent interfaces**, not required for this demo. Follow [deployment notes](docs/DEPLOY.md); do not connect a production load. Console `--duration` controls runtime; the dashboard stays active until stopped. `--no-ml` disables the state/early-warning and live LSTM branch; do not include `--camera` in a strictly rule-only comparison because the camera branch is initialized separately.
 
+## Container deployment
+
+Phase 6 packages the software simulation (rule-only, no live devices/camera or external providers) as prototype version 0.6.0. With Docker Desktop/Compose v2 using Linux containers:
+
+```powershell
+docker compose up --build -d --wait
+docker compose exec hazard python -m src.users --db /app/data/hazard.db add admin --role admin
+```
+
+Open http://127.0.0.1:5000. The service runs unprivileged, binds the host port to loopback, and keeps SQLite, logs and settings in a persistent named volume. Stop with `docker compose stop`; do not delete the volume to update. See the [Phase 6 deployment and learning guide](docs/PHASE6_DEPLOYMENT_LEARNING.md) for package installation, configurable scenarios, operational readiness, secrets, verified backup/restore, release and rollback. Docker execution and image publication have separate acceptance gates; this is not a production safety deployment.
+
 ## Deterministic simulation and telemetry replay
 
 Use the dedicated offline replay module for reproducible testing, without connecting hardware, loading live models, sending real notifications, or opening the operator's database. The four scenarios support a fixed seed, virtual clock and optional injected missing sensor fields. A versioned recording captures exact inputs and frozen policy; replay processes them through the actual software pipeline with in-memory commands, notifications and SQLite.
@@ -274,17 +286,18 @@ The dashboard includes a live risk overview, sensor/history charts, alert acknow
 | `GET /api/v1/alerts?active=1` | `GET /api/alerts?active=1` | Active alerts; omit filter for recent alerts |
 | `GET /api/v1/people` | `GET /api/people` | Personnel/camera status |
 | `GET /api/v1/health` | `GET /healthz` | Runner health; HTTP 200 or 503 |
+| `GET /api/v1/readiness` | `GET /readyz` | Fresh valid cycle and current usable DB; HTTP 200 or 503 |
 | `POST /api/v1/ingest` | `POST /api/ingest` | Device readings authenticated with bearer key (enabled HTTP mode only) |
 | `GET /api/v1/openapi.json` | — | Public static OpenAPI 3.1 contract, no runtime or secret data |
 | — | `GET /camera/stream` | MJPEG video (when enabled); signed-in browser session |
 
-Both versions share the same view functions in [dashboard/api.py](src/dashboard/api.py). Browser JSON endpoints use an authenticated session, health and the static specification are public locally, and ingestion requires its own device key. Existing dashboard and ESP32 clients retain their original URLs; administration and control remain CSRF-protected browser actions. Version 1 responses identify the major version with `X-API-Version: 1`.
+Both versions share the same view functions in [dashboard/api.py](src/dashboard/api.py). Browser JSON endpoints use an authenticated session, health, readiness and the static specification are public locally, and ingestion requires its own device key. Existing dashboard and ESP32 clients retain their original URLs; administration and control remain CSRF-protected browser actions. Version 1 responses identify the major version with `X-API-Version: 1`.
 
 Open the [OpenAPI contract](src/dashboard/openapi.json) or, with a local dashboard running, visit `http://127.0.0.1:5000/api/v1/openapi.json`; test using `python -m pytest -q tests/test_api_v1.py`. See the [Phase 2 learning guide](docs/PHASE2_API_LEARNING.md) and [API and database reference](docs/API_AND_DATABASE.md) for endpoint behavior, authentication, contract tests and SQLite schema. Dashboard screenshots are not included because no fresh browser/camera run has been captured; use an actual local demo rather than fabricated images.
 
 ## Database and persistence
 
-Default database: `data/hazard.db` (automatically created); schema is defined in [src/storage.py](src/storage.py).
+Default database: `data/hazard.db` (automatically created); schema migrations are defined in [src/migrations.py](src/migrations.py) and invoked by [src/storage.py](src/storage.py). Current schema version: 2. Earlier unversioned databases are upgraded transactionally; unsupported newer versions are refused. Use the [online backup and restore procedure](docs/PHASE6_DEPLOYMENT_LEARNING.md#4-database-migrations-and-recovery) before updating.
 
 | Table | Responsibility |
 |---|---|
@@ -334,7 +347,10 @@ hazerd_system/
 │   ├── main.py              CLI and component assembly
 │   ├── pipeline.py          HazardSystem orchestration
 │   ├── decision_engine.py   Scoring, fusion, prediction and action plan
-│   ├── storage.py           SQLite schema and persistence
+│   ├── migrations.py        Transactional SQLite schema migrations
+│   ├── db_admin.py           Verified backup and new-file restore
+│   ├── deployment.py        Simulation-only package entry point
+│   ├── storage.py           SQLite persistence
 │   └── ...                  Sensor, AI, response and configuration modules
 ├── arduino/                 Uno serial and ESP32 HTTP sketches
 ├── data/                    Example configs, NAB labels; local logs/database
@@ -387,6 +403,18 @@ Combined application coverage: 80.22%. Seven slower cases and two Chromium
 browser cases were not locally executed; the browser download failed. Hosted
 Python 3.10 and browser checks remain separate. See [test evidence](evaluation/software-test-evidence.json).
 
+### Phase 6 local verification
+
+Python 3.12.16: **375 selected core cases passed**, zero failures/skips,
+81.22% combined statement/branch coverage (75% floor). In a fresh hash-locked
+wheel installation outside the source checkout, localhost login/readiness,
+online backup and checksum-verified restoration, and two graceful restarts
+were verified. All eight deterministic replay cases matched the previous
+reference. Docker is not available locally; the new container CI job and
+hosted phase matrix remain separate, and no release tag was issued. Fourteen
+slow, deep learning and browser tests were deselected in this local core run.
+See [deployment evidence](evaluation/deployment-evidence.json).
+
 ### Verified CI history
 
 - [13 Dec 2026, workflow run 49145145422](https://github.com/cloudforge-creator/hazerd_system/actions/runs/49145145422) on `1a2968b`: **118 passed, 3 skipped** (core CI Python log); Uno firmware compilation passed; deterministic ML training and **full** C1–C5 execution passed as CI jobs, and the report artifact was uploaded. A successful execution does not mean all threshold criteria passed. December numerical metrics are not asserted without examining the report artifact.
@@ -435,6 +463,7 @@ See the [release readiness checklist](docs/RELEASE_READINESS.md) for detail.
 | [Datasets and training](docs/DATASETS_AND_TRAINING.md) | Sources, artifacts, metrics and reproduction commands |
 | [Personnel](docs/PERSONNEL.md) | Camera, enrollment, privacy, zones and accuracy |
 | [Webcam validation](docs/WEBCAM_VALIDATION.md) | Camera-specific evaluation plan |
+| [Phase 6 deployment learning guide](docs/PHASE6_DEPLOYMENT_LEARNING.md) | Packaging, Docker, migration, readiness, backup/restore and release lifecycle |
 | [Release readiness](docs/RELEASE_READINESS.md) | Evidence, acceptance gates and limitations |
 | [Hardware planning](docs/HARDWARE.md) | Future low-voltage supervised prototype planning, not proof of implementation |
 

@@ -128,8 +128,44 @@ jobs:
       - name: Compile Arduino Uno sensor firmware
         run: arduino-cli compile --fqbn arduino:avr:uno arduino/hazard_sensors
 
+  container-smoke:
+    name: Container deployment and recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE_PROJECT_NAME: hazard-ci
+      HAZARD_HOST_PORT: "15000"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose and build/start the image
+        run: |
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 120 -d
+          test "$(docker compose exec -T hazard id -u)" = "10001"
+          test "$(docker compose exec -T hazard hazard-prototype --version)" = "$(cat VERSION)"
+      - name: Check login, readiness and simulation status
+        run: |
+          docker compose exec -T hazard python -c 'from src.storage import Storage; from src.users import UserStore; s=Storage("/app/data/hazard.db"); UserStore(s).create("smoke-user","local-fixture-password","admin"); s.close()'
+          python3 -m scripts.smoke_deploy --url http://127.0.0.1:15000
+      - name: Verify online backup and new-file restoration
+        run: |
+          docker compose exec -T hazard hazard-db backup --source /app/data/hazard.db --out /app/data/backups/fixture.db > "$RUNNER_TEMP/snapshot.json"
+          digest="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha256"])' "$RUNNER_TEMP/snapshot.json")"
+          docker compose exec -T hazard hazard-db restore --source /app/data/backups/fixture.db --out /app/data/restored.db --sha256 "$digest"
+          docker compose exec -T hazard python -c 'from src.storage import Storage; s=Storage("/app/data/restored.db"); assert s.count("users")==1 and s.count("sensor_readings")>0; s.close()'
+      - name: Stop and restart with the same volume
+        run: |
+          docker compose stop
+          docker compose up --no-build --wait --wait-timeout 120 -d
+          python3 -m scripts.smoke_deploy --url http://127.0.0.1:15000
+      - name: Collect diagnostics and remove only CI fixtures
+        if: always()
+        run: |
+          docker compose logs --no-color
+          docker compose down --volumes
+
   full-evaluation:
-    needs: [python-tests, deep-learning-tests, browser-tests]
+    needs: [python-tests, deep-learning-tests, browser-tests, container-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

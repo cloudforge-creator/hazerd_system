@@ -492,6 +492,60 @@
           }
         }
       }
+    },
+    "/readiness": {
+      "get": {
+        "operationId": "getReadiness",
+        "summary": "Software monitoring readiness",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Recent valid completed monitoring cycle and current readable database.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Monitoring has not started, is stale/stalled, or database is unavailable.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unexpected HTTP error; inspect status code.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1182,6 +1236,23 @@
           "paths",
           "components"
         ]
+      },
+      "Readiness": {
+        "type": "object",
+        "description": "Software operational readiness; not hazard severity, physical feedback or certification.",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "not_ready"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
       }
     }
   }

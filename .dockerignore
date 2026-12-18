@@ -1,0 +1,10 @@
+# Deny everything except the required application build inputs.
+**
+!Dockerfile
+!pyproject.toml
+!VERSION
+!requirements-deploy.lock
+!src/
+!src/**
+**/__pycache__/
+**/*.pyc

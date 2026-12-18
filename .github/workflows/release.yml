@@ -1,0 +1,76 @@
+name: Prototype release image
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  release-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require a version-matched main commit with successful push CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(cat VERSION)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$GITHUB_REF_NAME" = "v$version"
+          commit="$(git rev-parse HEAD)"
+          git merge-base --is-ancestor "$commit" origin/main
+          count="$(gh api -X GET "/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" -f head_sha="$commit" -f event=push -f status=success --jq '.total_count')"
+          test "$count" -gt 0
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and push simulation-only image
+        id: image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.release.outputs.image }}:v${{ steps.release.outputs.version }}
+            ${{ steps.release.outputs.image }}:sha-${{ steps.release.outputs.commit }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.release.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.release.outputs.commit }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - name: Attest image build provenance
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ steps.release.outputs.image }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+      - name: Record immutable image reference
+        run: |
+          echo "${{ steps.release.outputs.image }}@${{ steps.image.outputs.digest }}" > release-image.txt
+          cat release-image.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-image-digest
+          path: release-image.txt

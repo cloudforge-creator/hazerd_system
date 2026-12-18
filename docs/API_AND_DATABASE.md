@@ -8,7 +8,7 @@ Examples below are illustrative payloads, not live measurements. The default loc
 
 ## Authentication and response conventions
 
-- Browser pages and read-only JSON APIs require a valid Flask session, except login and health. The session is established by submitting the login form; there is no public token-login API in this project.
+- Browser pages and read-only JSON APIs require a valid Flask session, except login, health, readiness and the static specification. The session is established by submitting the login form; there is no public token-login API in this project.
 - Protected API requests without a session return HTTP 401 JSON; protected HTML routes redirect to login.
 - Admin-only routes enforce the role; unauthorized HTML actions return 403.
 - All browser POSTs, including login/logout, require the CSRF token supplied by the application's rendered form. Missing/invalid tokens return 400. Perform writes through the UI instead of copying a session/token into a script.
@@ -28,6 +28,7 @@ The versioned interface is documented in [OpenAPI 3.1 JSON](../src/dashboard/ope
 | `GET /api/v1/alerts` | `GET /api/alerts` | Signed-in | `active=1` filters to ACTIVE | Up to 100 recent alerts, newest first |
 | `GET /api/v1/people` | `GET /api/people` | Signed-in | None | `people` array, `monitor` status (or null), `camera` status (or null) |
 | `GET /api/v1/health` | `GET /healthz` | Unauthenticated | None | `{"status":"ok"}` / 200, or `{"status":"degraded"}` / 503 |
+| `GET /api/v1/readiness` | `GET /readyz` | Unauthenticated | None | `{"status":"ready"}` / 200, or `{"status":"not_ready"}` / 503; requires a fresh valid completed cycle and usable current DB |
 | `GET /api/v1/openapi.json` | — | Unauthenticated | None | Static OpenAPI contract; no system/secret data |
 | — | `GET /camera/stream` | Signed-in | None | MJPEG multipart stream; 404 if no hub, 503 if viewer limit reached |
 | — | `GET /camera/snapshot.jpg` | Signed-in | None | Current JPEG; 503 if no frame |
@@ -148,7 +149,7 @@ For the versioning design, client examples and contract-verification commands, s
 
 **File:** `data/hazard.db` (set alternate location with `--db`; `src.users --db <path> ...` must target the same file).
 
-**Definition:** `SCHEMA` in [src/storage.py](../src/storage.py). Tables are created if absent when `Storage` initializes. All eight have an auto-increment INTEGER primary key `id`. Types below match the SQLite declaration; optional nullable values are not invented as zero.
+**Definition:** [src/migrations.py](../src/migrations.py), called by [src/storage.py](../src/storage.py). Transactional migrations use SQLite user_version (current version 2); unversioned databases are adopted without deleting rows, and newer unsupported versions are refused. All eight have an auto-increment INTEGER primary key `id`. Types below match the SQLite declaration; optional nullable values are not invented as zero.
 
 ```mermaid
 erDiagram
@@ -245,3 +246,7 @@ See [deployment](DEPLOY.md) for operational details and [personnel privacy](PERS
 ### Account-session revision (Phase 5)
 
 Protected views re-check account status and a keyed opaque revision on every request. Role, password, disable and enable operations increment the revision; old cookies require login again, including after a role or enabled status is restored. An existing SQLite users table gets an additive auth_epoch column through a serialized transaction at startup; previous cookies without a revision are rejected. This does not revoke an already in-flight request or provide a distributed session system. Use the database backup/update procedure in [DEPLOY.md](DEPLOY.md).
+
+### Schema lifecycle and backup (Phase 6)
+
+See [deployment and recovery learning](PHASE6_DEPLOYMENT_LEARNING.md#4-database-migrations-and-recovery) for migration versions, consistent online snapshots, checksum verification and new-file restoration. Readiness is separate from liveness and from hazard safety; it does not confirm physical actuator state.

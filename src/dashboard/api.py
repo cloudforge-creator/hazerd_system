@@ -107,6 +107,16 @@ def register_api(app: Flask, system, live, login_required, *, runner=None,
         ok = not crashed and (runner is None or (runner.is_alive() and not getattr(runner, "stalled", lambda: False)()))
         return jsonify(status="ok" if ok else "degraded"), (200 if ok else 503)
 
+    @app.get("/readyz")
+    @app.get(API_PREFIX + "/readiness")
+    def readiness():
+        # A public operational check, not a safety or hazard-level verdict.
+        with live.lock:
+            crashed, completed = live.crashed, live.steps > 0
+        running = runner is None or (runner.is_alive() and not getattr(runner, "stalled", lambda: False)())
+        ok = not crashed and running and completed and system.monitoring_fresh() and storage.ready()
+        return jsonify(status="ready" if ok else "not_ready"), (200 if ok else 503)
+
     @app.get(API_PREFIX + "/openapi.json")
     def api_openapi():
         return jsonify(spec)

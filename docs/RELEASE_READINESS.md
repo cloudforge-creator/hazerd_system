@@ -53,6 +53,26 @@ input/report digests remain unchanged. See [Phase 5 guide](PHASE5_TESTING_LEARNI
 and [machine-readable evidence](../evaluation/software-test-evidence.json).
 No real-device accuracy, hardware, field trial or certification is established.
 
+## Phase 6 deployment lifecycle verification (18 December 2026)
+
+Prototype version 0.6.0: **375 selected core tests passed**, zero failures/skips,
+81.22% combined statement/branch coverage against the 75% floor. The 79
+focused deployment/API/security tests overlap the core count. The fresh
+Linux Python 3.12 wheel environment installed all 24 hash-locked runtime
+dependencies, passed pip check, served a real localhost session, verified
+online backup and digest-checked restoration with preserved records, and
+completed two graceful SIGTERM exits with an authenticated restart.
+All eight replay inputs and output digests matched the prior reference.
+Fourteen cases (slow training/evaluation, deep learning and browser) were
+deselected from this local core run. Docker is unavailable locally; the new
+hosted container job, full hosted matrix and release-image publication are
+not yet demonstrated on Phase 6. No release tag was issued. See
+[deployment learning](PHASE6_DEPLOYMENT_LEARNING.md) and
+[machine-readable phase evidence](../evaluation/deployment-evidence.json).
+The packaged container is a local simulation-only, rules-only profile,
+not a hardware/safety installation. Software release artifacts do not close
+the model, certified calibration, hardware or field acceptance gaps.
+
 ## Newer hosted verification (13 December 2026)
 
 [Software CI run 49145145422](https://github.com/cloudforge-creator/hazerd_system/actions/runs/49145145422) for commit `1a2968b` completed successfully. Job logs report **118 passed, 3 skipped** for Python tests in the core hosted environment. Arduino Uno firmware compilation, deterministic synthetic training, **full C1–C5 execution** and report upload also succeeded; the PR smoke step was skipped on this push as designed. This is a different environment from the November local 170-test record. The uploaded report is separate from the committed November artifact; its numeric results are not reproduced here, and successful CI execution does not establish that each acceptance target is satisfied. Live hardware, optional camera accuracy and real notification delivery remain outside this evidence.
