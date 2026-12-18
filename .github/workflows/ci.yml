@@ -38,6 +38,11 @@ jobs:
       - name: Compile application and tests
         run: python -m compileall -q src ml tests scripts
 
+      - name: Verify requirement traceability and bounded safety evidence
+        run: |
+          python -m scripts.check_assurance
+          python -m scripts.verify_safety_bounds
+
       - name: Run core tests and coverage
         run: python -m pytest -q -m "not deep_learning and not browser" --junitxml=test-results/core.xml --cov=src --cov-branch --cov-report=term --cov-report=xml:test-results/coverage.xml --cov-fail-under=75
 

@@ -1,0 +1,89 @@
+{
+  "ai_only": {
+    "cases": 128,
+    "counterexamples": 0,
+    "early_alarm_values": [
+      false,
+      true
+    ],
+    "initial_decision_level": "SAFE",
+    "model_scores": [
+      null,
+      0.0,
+      0.5,
+      1.0
+    ],
+    "policy": {
+      "clear_cycles": 6,
+      "cnn_corroboration_min": 0.3,
+      "cnn_solo_max_score": 0.69,
+      "corroboration_bonus": 0.15,
+      "corroboration_min": 0.3,
+      "critical_threshold": 0.7,
+      "fault_cycles_limit": 6,
+      "fire_prob_override": 0.8,
+      "forecast_horizon_s": 10.0,
+      "forecast_min_slope": 0.01,
+      "forecast_window_s": 10.0,
+      "gas_critical": 600,
+      "gas_critical_consec": 3,
+      "gas_safe_max": 300,
+      "ml_solo_max_score": 0.69,
+      "model_weights": {
+        "cnn": 0.5,
+        "lstm": 0.25,
+        "rf": 0.25
+      },
+      "rate_window_s": 10.0,
+      "temp_critical": 70.0,
+      "temp_rate_critical": 2.0,
+      "temp_safe_max": 40.0,
+      "trend_early_consec": 2,
+      "warning_threshold": 0.4
+    },
+    "readings": {
+      "flame": 0,
+      "gas_raw": 0,
+      "humidity": 55,
+      "temperature": 27
+    }
+  },
+  "limitations": [
+    "Not arbitrary-length or all-input proof; no concurrency, timing, I/O or hardware model.",
+    "Low-level response reset only; authorization/freshness/transport gates tested separately.",
+    "AI domain uses fixed benign reading, default policy and fresh engine; other combinations remain covered by separate tests.",
+    "No independent electrical, calibration, real-data or certification evidence."
+  ],
+  "method": "exhaustive enumeration of defined finite software domains",
+  "response": {
+    "counterexamples": 0,
+    "initial_states": [
+      "enabled",
+      "latched"
+    ],
+    "operation_alphabet": [
+      "critical_ok",
+      "critical_shutdown_failure",
+      "safe_ok",
+      "safe_shutdown_failure",
+      "reset_safe_ok",
+      "reset_enable_failure",
+      "reset_both_failure",
+      "reset_warning"
+    ],
+    "sequence_length": 4,
+    "traces": 8192,
+    "transitions": 32768
+  },
+  "schema_version": 1,
+  "scope": "mock command adapter and fresh benign decision-engine instances only",
+  "source_text_sha256": {
+    "scripts/verify_safety_bounds.py": "d81fd1408080816b6720b2c4bcfe0c8b818466e83a4e83dc9fe47b367948bce6",
+    "src/config.py": "93e5687ee8183e0a1c46d9a22c1c6af7191983f2f59ff35683c72a8ec9c71cdd",
+    "src/decision_engine.py": "8ca0d85bec5a3fccd5871cc59ec73ba1bcdbcef9f306bab7e1e0a5427580942f",
+    "src/predictive.py": "9fa0541a8d78f533fc1ba8423501160c84cbf73c37621969dc2a32b1f675957c",
+    "src/response.py": "3110a56a04a0ec8be13e65106f0839daa6af4e0fb915b3c8b70e1b8add27593d",
+    "src/sensor_reader.py": "3bd30ebd9d0b943733a756edc370f2c4563ba3b56d7d44073d711d41a4c8d41e",
+    "src/settings.py": "60a015fba909d2a8b5b5b8df9894c937718b43b8805e7c6ab0418f7fc9818cae"
+  }
+}

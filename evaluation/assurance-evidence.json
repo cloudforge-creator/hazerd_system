@@ -1,0 +1,60 @@
+{
+  "phase": 7,
+  "evidence_date": "2026-12-18",
+  "baseline_main_commit": "72a8726addda22d8abb7e5d01a9e67655bfc9704",
+  "scope": "documentation, traceability and bounded software checks; not industrial or physical safety validation",
+  "local_environment": {
+    "python": "3.12.16",
+    "platform": "Linux amd64",
+    "source_only_snapshot": true
+  },
+  "catalog": {
+    "total": 41,
+    "test_linked": 30,
+    "target_failed": 2,
+    "open": 9,
+    "reference_and_schema_gate": "passed"
+  },
+  "bounded": {
+    "response_traces": 8192,
+    "response_transitions": 32768,
+    "fixed_benign_ai_cases": 128,
+    "counterexamples": 0,
+    "evidence": "evaluation/safety-bounds-evidence.json"
+  },
+  "focused": {
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0,
+    "overlaps_core": true
+  },
+  "core": {
+    "passed": 386,
+    "failed": 0,
+    "skipped": 0,
+    "deselected": 14,
+    "combined_statement_branch_coverage_percent": 81.2,
+    "coverage_floor_percent": 75,
+    "junit_quality_gate": "passed",
+    "note": "Selection excludes 7 slow, 5 deep-learning, 2 browser cases; one dependency deprecation warning."
+  },
+  "prior_hosted": "evaluation/hosted-phase5-6-evidence.json",
+  "not_verified_in_this_run": [
+    "Phase 7 hosted Python 3.10/browser/deep-learning/container and full evaluation matrix",
+    "New real-device data collection, model training, independent labels, new accuracy metrics or drift qualification",
+    "Physical sensor thresholds, electrical actuation, watchdog/power loss, environmental tests or independent functional-safety review",
+    "Full main-push C1-C5 numeric artifact acceptance, published image provenance, actual TLS or production recovery",
+    "Formal proof over all traces and inputs; qualified certification or field safety rating"
+  ],
+  "replay": {
+    "reference": "evaluation/replay-reference.json",
+    "cases": 8,
+    "frames_per_pass": 1440,
+    "exact_byte_match": true
+  },
+  "static_checks": {
+    "python_compile": "passed",
+    "ci_yaml_parse": "passed",
+    "git_diff_check": "passed"
+  }
+}

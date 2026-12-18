@@ -44,8 +44,8 @@ A separately executed CPU TensorFlow tier passed **5/5** after correcting the
 Keras/NumPy model-save compatibility issue; 354 unique local cases passed.
 Seven slow synthetic training/evaluation cases and two Chromium tests were
 not locally executed. Browser tests were collected but Chromium download
-failed in the local environment. The actual Python 3.10, Chromium and all-tier
-hosted results are pending. CI is configured for both Python 3.10/3.12, dedicated
+failed in the local environment. At local Phase 5 verification time the Python 3.10, Chromium and all-tier
+hosted results were pending; the later hosted evidence is below. CI is configured for both Python 3.10/3.12, dedicated
 browser/CPU TensorFlow jobs and a nonempty zero-skips JUnit gate.
 Account permissions are checked on protected requests; auth_epoch migration
 preserves existing users and invalidates superseded sessions. The eight replay
@@ -65,13 +65,40 @@ completed two graceful SIGTERM exits with an authenticated restart.
 All eight replay inputs and output digests matched the prior reference.
 Fourteen cases (slow training/evaluation, deep learning and browser) were
 deselected from this local core run. Docker is unavailable locally; the new
-hosted container job, full hosted matrix and release-image publication are
-not yet demonstrated on Phase 6. No release tag was issued. See
+hosted container job and full hosted matrix were pending at local verification time; later PR CI passed (below). Release-image publication is not yet demonstrated. No release tag was issued. See
 [deployment learning](PHASE6_DEPLOYMENT_LEARNING.md) and
 [machine-readable phase evidence](../evaluation/deployment-evidence.json).
 The packaged container is a local simulation-only, rules-only profile,
 not a hardware/safety installation. Software release artifacts do not close
 the model, certified calibration, hardware or field acceptance gaps.
+
+## Phase 7 traceability and bounded assurance (18 December 2026)
+
+[Requirements catalog](assurance/requirements.json) and [traceability matrix](assurance/TRACEABILITY.md):
+41 entries (30 software test-linked, two target failures, nine open).
+[Bounded checker](../scripts/verify_safety_bounds.py) enumerated 8,192 length-four
+command traces (32,768 transitions) and 128 fixed-benign AI-only combinations,
+with no counterexamples in those domains. 386 selected core tests passed on
+Python 3.12.16 with zero failures/skips and 81.20% statement/branch coverage;
+14 slower/deep-learning/browser cases deselected. The new machine-readable
+catalog and generated matrix are checked in CI. See [Phase 7 learning](PHASE7_ASSURANCE_LEARNING.md),
+[local evidence](../evaluation/assurance-evidence.json), [failure-mode register](assurance/SAFETY_CASE.md),
+[model/dataset cards](assurance/DATASET_MODEL_CARDS.md) and [maintenance/incident response](assurance/OPERATIONS.md).
+No physical certification, exhaustive proof for arbitrary traces, new model
+metrics or release publication is established.
+
+## Hosted Phase 5 and 6 verification (18 December 2026)
+
+The previously pending hosted gates have passed. [Phase 5 run 50272878327](https://github.com/cloudforge-creator/hazerd_system/actions/runs/50272878327)
+passed 356 core cases on each of Python 3.10/3.12 (80.77% combined coverage),
+two Chromium and five CPU TensorFlow cases. [Phase 6 run 50278057035](https://github.com/cloudforge-creator/hazerd_system/actions/runs/50278057035)
+passed 382 core cases on each Python version (81.69% coverage), two Chromium
+and five CPU TensorFlow cases. All these test reports passed the no-failures,
+no-errors, no-skips gate. Uno source compile and PR smoke evaluation
+completed in both; Phase 6 included successful Docker deployment and
+recovery. Both PRs were merged in order; see [machine-readable hosted evidence](../evaluation/hosted-phase5-6-evidence.json).
+These are prior-phase PR runs, not exact release-commit full evaluation
+metrics, real device tests or Phase 7 hosted verification.
 
 ## Newer hosted verification (13 December 2026)
 
