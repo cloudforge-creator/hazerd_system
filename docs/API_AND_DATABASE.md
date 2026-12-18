@@ -112,7 +112,7 @@ All POST operations below are CSRF-protected browser form submissions. Angle-bra
 | `POST /alerts/<int:alert_id>/ack` | Admin | Acknowledge active alert, audit user |
 | `GET /logs` | Signed-in | `kind=readings` (or events, system, people), `n` defaults 100, clamped 1–500 |
 | `GET /config` | Signed-in | Show tunables and notification status |
-| `POST /config` | Admin | Fields matching `runtime_config.TUNABLES`; range/cross-field validation, save local JSON and audit |
+| `POST /config` | Admin | Fields matching `runtime_config.TUNABLES`; strict numeric/range/cross-field validation, atomic local JSON replacement before locked live update, audit |
 | `POST /control/reset` | Admin | Reset only if current engine level SAFE; software relay command |
 | `GET /camera` | Signed-in | Camera view, monitor status and zone configuration |
 | `POST /zones/save` | Admin | `zones_json`, validate normalized zone coordinates/designations, persist when enabled |

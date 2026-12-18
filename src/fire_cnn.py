@@ -15,6 +15,7 @@ from collections import deque
 import numpy as np
 
 from src import config
+from src.sensor_reader import Reading
 from src.decision_engine import Signals
 
 
@@ -171,7 +172,7 @@ class FireSignals:
         self.hist = deque(maxlen=smooth)
         self.camera_fault_frames = 0
 
-    def __call__(self, reading) -> Signals:
+    def __call__(self, reading: Reading) -> Signals:
         frame = self.source.read()
         if frame is None:
             self.camera_fault_frames += 1

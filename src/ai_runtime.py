@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 
 from src import config
+from src.sensor_reader import Reading
 from src.decision_engine import Signals
 from src.features import FEATURE_NAMES, FeatureBuffer
 
@@ -42,7 +43,7 @@ class MLSignals:
     def enabled(self) -> bool:
         return self.state_model is not None
 
-    def __call__(self, reading) -> Signals:
+    def __call__(self, reading: Reading) -> Signals:
         if not self.enabled:
             return Signals()
         if not reading.valid:            # never feed bad data to the models

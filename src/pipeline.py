@@ -1,18 +1,20 @@
 """Wires M1 -> M2 (optional AI) -> M3 -> M4 -> storage (WBS 9.7 end-to-end flow)."""
 from __future__ import annotations
 
-from typing import Callable, Optional
+from typing import Optional
 
-from src.decision_engine import RANK, DecisionEngine, Level, Signals
+from src.contracts import SensorReader, SignalProvider
+from src.decision_engine import RANK, Decision, DecisionEngine, Level, Signals
+from src.sensor_reader import Reading
 from src.response import ResponseManager
 from src.storage import Storage
 
 
 class HazardSystem:
-    def __init__(self, reader, engine: Optional[DecisionEngine] = None,
+    def __init__(self, reader: SensorReader, engine: Optional[DecisionEngine] = None,
                  responder: Optional[ResponseManager] = None,
                  storage: Optional[Storage] = None,
-                 signals_provider: Optional[Callable] = None):
+                 signals_provider: Optional[SignalProvider] = None):
         self.reader = reader
         self.engine = engine or DecisionEngine()
         self.responder = responder or ResponseManager(reader)
@@ -20,13 +22,13 @@ class HazardSystem:
         self.signals_provider = signals_provider   # reading -> Signals (AI models plug in here)
         self._prev_level = Level.SAFE
         self._prev_early = False
-        self.last_decision = None
+        self.last_decision: Decision | None = None
 
     def start(self) -> None:
         self.responder.arm()
         self.storage.log_system("start")
 
-    def step(self):
+    def step(self) -> tuple[Reading, Decision, list[str]]:
         reading = self.reader.read()
         signals = self.signals_provider(reading) if self.signals_provider else Signals()
         decision = self.engine.decide(reading, signals)

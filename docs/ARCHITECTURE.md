@@ -103,7 +103,7 @@ Canonical `Reading` fields: timestamp (Unix seconds), `gas_raw` (integer 0–102
 
 ## Decision logic
 
-[config.py](../src/config.py) supplies defaults, some of which are editable through [runtime_config.py](../src/runtime_config.py). These are prototype numerical settings, not validated exposure/safety limits.
+[config.py](../src/config.py) supplies defaults, some of which are editable through [runtime_config.py](../src/runtime_config.py). These are prototype numerical settings, not validated exposure/safety limits. `DecisionSettings.capture()` copies all decision-policy values and named model weights into one immutable, validated snapshot under the runtime configuration lock. A default engine gets a fresh snapshot per decision; an explicitly injected policy stays fixed. The dashboard uses a validated, locked update and atomic file replacement before applying edits. See [Phase 1 architecture and learning](PHASE1_ARCHITECTURE_LEARNING.md) for implementation details and regression evidence.
 
 1. **Gas rule:** clip `(gas_raw - 300) / (600 - 300)` to [0,1]. A gas score at or above the CRITICAL threshold must persist for three cycles to independently trigger shutdown; pending candidates are capped in fusion and excluded as high gas CNN corroboration.
 2. **Temperature rule:** maximum of the clipped absolute ramp `(temperature - 40) / (70 - 40)` and clipped positive rate divided by 2 °C/s. The slope fit uses recent temperatures within a 10-second window, with minimum points/time before estimating rise.
@@ -153,8 +153,10 @@ The UCI 128-feature gas-array experiments are research and are not the live RF s
 | File | Responsibility |
 |---|---|
 | [main.py](../src/main.py) | CLI, select reader, assemble providers, responders/storage, dashboard or console loop, CSV and cleanup |
-| [config.py](../src/config.py) | Sampling interval, thresholds, paths, fusion weights, cooldowns, vision options |
-| [runtime_config.py](../src/runtime_config.py) | Validate editable ranges and cross-field rules; persist/apply local JSON overrides |
+| [config.py](../src/config.py) | Typed defaults and compatibility settings: interval, thresholds, paths, weights, cooldowns, vision options |
+| [settings.py](../src/settings.py) | Validated immutable decision policy and model weights; shared snapshot/update lock |
+| [contracts.py](../src/contracts.py) | Structural SensorReader, SignalProvider, CommandSink and Notifier protocols |
+| [runtime_config.py](../src/runtime_config.py) | Strict field parsing, cross-field validation, atomic persistence and locked live update |
 | [sensor_reader.py](../src/sensor_reader.py) | Canonical Reading, finite/integer/range validation, serial parsing/I/O and heartbeats |
 | [simulator.py](../src/simulator.py) | Four deterministic demo profiles and simulated command history |
 | [ingest.py](../src/ingest.py) | HTTP reading queue, timeout faults, outbound command buffer |
@@ -220,6 +222,7 @@ The UCI 128-feature gas-array experiments are research and are not the live RF s
 | [scripts/get_datasets.py](../scripts/get_datasets.py) | Download supported research datasets/face models |
 | [scripts/download_face_models.py](../scripts/download_face_models.py) | Fetch face model files if needed |
 | [scripts/check_face_setup.py](../scripts/check_face_setup.py) | Local camera/model diagnostic |
+| [scripts/trace_decisions.py](../scripts/trace_decisions.py) | Deterministic synthetic decision trace for before/after software comparison |
 | [scripts/benchmark_cnn.py](../scripts/benchmark_cnn.py) | CNN inference benchmark |
 | [scripts/webcam_validate.py](../scripts/webcam_validate.py) | Webcam validation workflow |
 | [scripts/verify_temperature_lstm.py](../scripts/verify_temperature_lstm.py) | Reproduce bundled NAB research metrics with source CSV/labels |
@@ -229,6 +232,7 @@ The UCI 128-feature gas-array experiments are research and are not the live RF s
 
 | File | Covered area |
 |---|---|
+| [test_architecture_phase1.py](../tests/test_architecture_phase1.py) | Typed contracts, isolated policy, coherent snapshots, malformed edits, persistence failure and regression equivalence |
 | [test_m1.py](../tests/test_m1.py) | Reading parsing/validation and simulation |
 | [test_decision_engine.py](../tests/test_decision_engine.py) | Risk decisions, fusion guards, hysteresis and prediction |
 | [test_response.py](../tests/test_response.py) | Commands, latching and notification trigger behavior |

@@ -1,7 +1,8 @@
 """M4 alert and control (WBS 7.x): buzzer, notifications, latched relay shutdown.
 
 Relay convention: relay ENERGIZED = machine powered.  arm() powers the machine at
-start-up, so if the PC software dies the Arduino boots with the relay off (fail-safe).
+start-up. The Uno firmware source has an off-at-boot state and heartbeat timeout,
+but physical relay behavior and command acknowledgment remain unverified.
 RELAY_SHUTDOWN is LATCHED: it stays off until reset_latch() is called while SAFE.
 """
 from __future__ import annotations
@@ -9,19 +10,20 @@ from __future__ import annotations
 import logging
 import time
 from collections import deque
-from typing import Callable, Optional
+from typing import Callable, Iterable
 
 from src import config
+from src.contracts import CommandSink, Notifier
 from src.decision_engine import RANK, Decision, Level
 
 log = logging.getLogger("response")
 
 
 class LogNotifier:
-    """Placeholder channel; replace/add Telegram, e-mail or Firebase later."""
+    """Always-available local log channel; external providers are optional."""
 
     def __init__(self):
-        self.messages = deque(maxlen=1000)   # bounded: runs for weeks
+        self.messages: deque[tuple[str, str]] = deque(maxlen=1000)   # bounded: runs for weeks
 
     def send(self, subject: str, body: str) -> None:
         self.messages.append((subject, body))
@@ -29,7 +31,8 @@ class LogNotifier:
 
 
 class ResponseManager:
-    def __init__(self, link, notifiers=None, clock: Callable[[], float] = time.time,
+    def __init__(self, link: CommandSink, notifiers: Iterable[Notifier] | None = None,
+                 clock: Callable[[], float] = time.time,
                  notify_cooldown: float = config.NOTIFY_COOLDOWN_S):
         self.link = link
         self.notifiers = list(notifiers) if notifiers is not None else [LogNotifier()]
@@ -37,7 +40,7 @@ class ResponseManager:
         self.cooldown = notify_cooldown
         self.buzzer_on = False
         self.relay_latched = False
-        self.executed = deque(maxlen=1000)   # response confirmation log (WBS 7.4.3), bounded
+        self.executed: deque[dict[str, object]] = deque(maxlen=1000)   # response confirmation log (WBS 7.4.3), bounded
         self._notified_rank = 0
         self._last_notify = float("-inf")
         self._last_emergency = float("-inf")
@@ -60,7 +63,7 @@ class ResponseManager:
     def _record(self, action: str, ts: float) -> None:
         self.executed.append({"time": ts, "action": action, "sent": True})
 
-    def execute(self, d: Decision) -> list:
+    def execute(self, d: Decision) -> list[str]:
         done = []
         now = self.clock()
 

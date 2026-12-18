@@ -1,16 +1,18 @@
 """Merge several Signals providers (ML state, fire CNN, temperature LSTM) into one."""
 from __future__ import annotations
 
+from src.contracts import SignalProvider
 from src.decision_engine import Signals
+from src.sensor_reader import Reading
 
 _MAX_FIELDS = ("gas_risk", "temp_anomaly", "fire_prob", "ml_hazard", "ml_early_prob")
 
 
 class CombinedSignals:
-    def __init__(self, *providers):
+    def __init__(self, *providers: SignalProvider | None):
         self.providers = [p for p in providers if p is not None]
 
-    def __call__(self, reading) -> Signals:
+    def __call__(self, reading: Reading) -> Signals:
         out = Signals()
         for p in self.providers:
             s = p(reading)

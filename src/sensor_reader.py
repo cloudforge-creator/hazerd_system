@@ -16,7 +16,7 @@ class Reading:
     temperature: Optional[float] = None
     humidity: Optional[float] = None
     flame: Optional[int] = None
-    faults: list = field(default_factory=list)
+    faults: list[str] = field(default_factory=list)
     source: str = "unknown"
 
     @property
@@ -24,7 +24,7 @@ class Reading:
         return not self.faults
 
 
-def parse_line(line: str) -> dict:
+def parse_line(line: str) -> dict[str, str]:
     out = {}
     for part in line.strip().split(","):
         if ":" not in part:
@@ -42,7 +42,7 @@ def _to_float(value) -> Optional[float]:
     return x if math.isfinite(x) else None
 
 
-def validate(reading: Reading) -> list:
+def validate(reading: Reading) -> list[str]:
     faults = []
     for name, (lo, hi) in config.VALID_RANGES.items():
         value = getattr(reading, name)

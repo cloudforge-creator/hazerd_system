@@ -103,6 +103,8 @@ The actual per-cycle sequence in [src/pipeline.py](src/pipeline.py) is **read â†
 
 See [Architecture and complete source-file guide](docs/ARCHITECTURE.md) for component responsibilities, interactions, model integration and implementation paths.
 
+**Phase 1:** The decision engine takes a validated, immutable policy snapshot per cycle. Typed sensor/model/notification protocols preserve interchangeable adapters, and dashboard settings are validated and atomically persisted before applying live changes. See the [Phase 1 learning and verification guide](docs/PHASE1_ARCHITECTURE_LEARNING.md).
+
 ## Technology stack
 
 | Layer | Technology / implementation |
@@ -391,6 +393,7 @@ See the [release readiness checklist](docs/RELEASE_READINESS.md) for detail.
 | Guide | Contents |
 |---|---|
 | [Architecture](docs/ARCHITECTURE.md) | Flow, component responsibilities, scoring and source-file map |
+| [Phase 1 architecture learning guide](docs/PHASE1_ARCHITECTURE_LEARNING.md) | Typed policy snapshots, adapters, dependency injection and regression evidence |
 | [API and database](docs/API_AND_DATABASE.md) | All routes, request/response contract, SQLite schema and retention |
 | [Deployment](docs/DEPLOY.md) | Modes, local setup, access and backups |
 | [Notifications](docs/NOTIFICATIONS.md) | Gmail, WhatsApp, both channels and independent tests |

@@ -13,6 +13,7 @@ from collections import deque
 import numpy as np
 
 from src import config
+from src.sensor_reader import Reading
 from src.decision_engine import Signals
 
 
@@ -52,7 +53,7 @@ class TempAnomaly:
     def _predict(self, window_scaled: np.ndarray) -> float:
         return float(np.asarray(self.model(window_scaled.reshape(1, -1, 1))).reshape(-1)[0])
 
-    def __call__(self, reading) -> Signals:
+    def __call__(self, reading: Reading) -> Signals:
         if not self.enabled:
             return Signals()
         if not reading.valid or reading.temperature is None:
