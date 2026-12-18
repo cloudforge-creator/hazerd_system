@@ -33,11 +33,13 @@ class LogNotifier:
 class ResponseManager:
     def __init__(self, link: CommandSink, notifiers: Iterable[Notifier] | None = None,
                  clock: Callable[[], float] = time.time,
-                 notify_cooldown: float = config.NOTIFY_COOLDOWN_S):
+                 notify_cooldown: float = config.NOTIFY_COOLDOWN_S,
+                 *, emergency_cooldown: float | None = None):
         self.link = link
         self.notifiers = list(notifiers) if notifiers is not None else [LogNotifier()]
         self.clock = clock
         self.cooldown = notify_cooldown
+        self.emergency_cooldown = emergency_cooldown  # None preserves live dashboard settings
         self.buzzer_on = False
         self.relay_latched = False
         self.executed: deque[dict[str, object]] = deque(maxlen=1000)   # response confirmation log (WBS 7.4.3), bounded
@@ -94,7 +96,9 @@ class ResponseManager:
         elif d.level == Level.SAFE and not d.early_warning:
             self._notified_rank = 0
 
-        if "NOTIFY_EMERGENCY" in d.actions and now - self._last_emergency >= config.EMERGENCY_COOLDOWN_S:
+        emergency_cooldown = (config.EMERGENCY_COOLDOWN_S if self.emergency_cooldown is None
+                              else self.emergency_cooldown)
+        if "NOTIFY_EMERGENCY" in d.actions and now - self._last_emergency >= emergency_cooldown:
             who = next((r for r in d.reasons if r.startswith("people_in_hazard_zone=")), "people in hazard zone")
             for n in self.notifiers:
                 n.send("[EMERGENCY] person in hazard zone", f"system={d.level.value} score={d.score:.2f} " + who)

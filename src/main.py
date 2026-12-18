@@ -101,6 +101,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sim", action="store_true", help="use the simulator")
     ap.add_argument("--scenario", default="normal", choices=SCENARIOS)
+    ap.add_argument("--seed", type=int, default=42, help="random seed for simulation (default 42)")
     ap.add_argument("--port", default=None, help="serial port, e.g. COM3 or /dev/ttyUSB0")
     ap.add_argument("--http-ingest", action="store_true", help="sensors POST to /api/ingest (needs --dashboard and env HAZARD_DEVICE_KEY)")
     ap.add_argument("--duration", type=float, default=0, help="seconds to run (0 = forever)")
@@ -129,7 +130,7 @@ def main() -> None:
         parts.device_key = key
         print("[mode] HTTP INGEST (waiting for the device to POST /api/ingest)")
     elif args.sim:
-        reader = SimulatedSensorReader(args.scenario, dt=config.CYCLE_SECONDS)
+        reader = SimulatedSensorReader(args.scenario, dt=config.CYCLE_SECONDS, seed=args.seed)
         print(f"[mode] SIMULATION ({args.scenario})")
     else:
         reader = SerialSensorReader(args.port)

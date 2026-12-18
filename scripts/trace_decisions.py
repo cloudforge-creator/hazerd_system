@@ -18,8 +18,7 @@ def make_traces() -> dict[str, list[dict]]:
     traces = {}
     for scenario in SCENARIOS:
         for with_ai in (False, True):
-            reader = SimulatedSensorReader(scenario, seed=2026)
-            reader.t0 = 1000.0  # fixed virtual epoch, independent of wall clock
+            reader = SimulatedSensorReader(scenario, seed=2026, start_timestamp=1000.0)
             engine = DecisionEngine()
             trace = []
             for i in range(180):

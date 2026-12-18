@@ -1,0 +1,467 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hazard telemetry recording v1",
+  "description": "Offline input document: exact canonical readings, optional synthetic or previously recorded signal values, and frozen software policy. Not a hardware log, calibrated safety case, or signed record.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "origin": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "simulation"
+            },
+            "scenario": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "gas_leak",
+                "overheat",
+                "fire"
+              ]
+            },
+            "seed": {
+              "type": "integer",
+              "minimum": -9223372036854775808,
+              "maximum": 9223372036854775807
+            },
+            "step_seconds": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 60
+            },
+            "start_timestamp": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 253402300799
+            },
+            "signal_mode": {
+              "type": "string",
+              "enum": [
+                "rules",
+                "synthetic"
+              ]
+            },
+            "fault_windows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/FaultWindow"
+              },
+              "maxItems": 100
+            }
+          },
+          "required": [
+            "kind",
+            "scenario",
+            "seed",
+            "step_seconds",
+            "start_timestamp",
+            "signal_mode",
+            "fault_windows"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "csv"
+            },
+            "signal_mode": {
+              "type": "string",
+              "const": "rules"
+            }
+          },
+          "required": [
+            "kind",
+            "signal_mode"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "recorded"
+            },
+            "signal_mode": {
+              "type": "string",
+              "const": "recorded"
+            }
+          },
+          "required": [
+            "kind",
+            "signal_mode"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "policy": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/DecisionPolicy"
+        },
+        "response": {
+          "type": "object",
+          "properties": {
+            "notify_cooldown_s": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3600
+            },
+            "emergency_cooldown_s": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 600
+            }
+          },
+          "required": [
+            "notify_cooldown_s",
+            "emergency_cooldown_s"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "decision",
+        "response"
+      ],
+      "additionalProperties": false
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Frame"
+      },
+      "minItems": 1,
+      "maxItems": 10000
+    }
+  },
+  "required": [
+    "schema_version",
+    "origin",
+    "policy",
+    "frames"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "DecisionPolicy": {
+      "type": "object",
+      "properties": {
+        "gas_safe_max": {
+          "type": "integer"
+        },
+        "gas_critical": {
+          "type": "integer"
+        },
+        "gas_critical_consec": {
+          "type": "integer"
+        },
+        "temp_safe_max": {
+          "type": "number"
+        },
+        "temp_critical": {
+          "type": "number"
+        },
+        "temp_rate_critical": {
+          "type": "number"
+        },
+        "rate_window_s": {
+          "type": "number"
+        },
+        "warning_threshold": {
+          "type": "number"
+        },
+        "critical_threshold": {
+          "type": "number"
+        },
+        "fire_prob_override": {
+          "type": "number"
+        },
+        "cnn_solo_max_score": {
+          "type": "number"
+        },
+        "cnn_corroboration_min": {
+          "type": "number"
+        },
+        "corroboration_min": {
+          "type": "number"
+        },
+        "corroboration_bonus": {
+          "type": "number"
+        },
+        "clear_cycles": {
+          "type": "integer"
+        },
+        "fault_cycles_limit": {
+          "type": "integer"
+        },
+        "forecast_window_s": {
+          "type": "number"
+        },
+        "forecast_horizon_s": {
+          "type": "number"
+        },
+        "forecast_min_slope": {
+          "type": "number"
+        },
+        "ml_solo_max_score": {
+          "type": "number"
+        },
+        "trend_early_consec": {
+          "type": "integer"
+        },
+        "model_weights": {
+          "type": "object",
+          "properties": {
+            "cnn": {
+              "type": "number",
+              "minimum": 0
+            },
+            "rf": {
+              "type": "number",
+              "minimum": 0
+            },
+            "lstm": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "cnn",
+            "rf",
+            "lstm"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "gas_safe_max",
+        "gas_critical",
+        "gas_critical_consec",
+        "temp_safe_max",
+        "temp_critical",
+        "temp_rate_critical",
+        "rate_window_s",
+        "warning_threshold",
+        "critical_threshold",
+        "fire_prob_override",
+        "cnn_solo_max_score",
+        "cnn_corroboration_min",
+        "corroboration_min",
+        "corroboration_bonus",
+        "clear_cycles",
+        "fault_cycles_limit",
+        "forecast_window_s",
+        "forecast_horizon_s",
+        "forecast_min_slope",
+        "ml_solo_max_score",
+        "trend_early_consec",
+        "model_weights"
+      ],
+      "additionalProperties": false,
+      "description": "Cross-field bounds are additionally enforced by DecisionSettings."
+    },
+    "FaultWindow": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "enum": [
+            "gas_raw",
+            "temperature",
+            "humidity",
+            "flame"
+          ]
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "stop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      },
+      "required": [
+        "field",
+        "start",
+        "stop"
+      ],
+      "additionalProperties": false,
+      "description": "Half-open zero-based step range [start, stop)."
+    },
+    "Frame": {
+      "type": "object",
+      "properties": {
+        "reading": {
+          "$ref": "#/$defs/Reading"
+        },
+        "signals": {
+          "$ref": "#/$defs/Signals"
+        }
+      },
+      "required": [
+        "reading",
+        "signals"
+      ],
+      "additionalProperties": false
+    },
+    "Reading": {
+      "type": "object",
+      "properties": {
+        "timestamp": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 253402300799,
+          "description": "Unix seconds or fixed virtual epoch plus elapsed seconds; strictly increasing."
+        },
+        "gas_raw": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "temperature": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "humidity": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "flame": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "faults": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "timestamp",
+        "gas_raw",
+        "temperature",
+        "humidity",
+        "flame",
+        "faults",
+        "source"
+      ],
+      "additionalProperties": false,
+      "description": "Canonical reading after sensor parsing. Physically out-of-range or null fields must retain explicit faults, except a full link:no_data reading."
+    },
+    "Signals": {
+      "type": "object",
+      "properties": {
+        "gas_risk": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "temp_anomaly": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fire_prob": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "ml_hazard": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "ml_early_prob": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "ml_early_alarm": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "people_in_hazard": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "maxItems": 64,
+              "uniqueItems": true
+            }
+          ]
+        }
+      },
+      "required": [
+        "gas_risk",
+        "temp_anomaly",
+        "fire_prob",
+        "ml_hazard",
+        "ml_early_prob",
+        "ml_early_alarm",
+        "people_in_hazard"
+      ],
+      "additionalProperties": false,
+      "description": "Optional exact model/occupancy signals. Synthetic values are not trained model outputs or ground truth."
+    }
+  }
+}

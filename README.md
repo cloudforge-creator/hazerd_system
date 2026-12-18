@@ -18,6 +18,7 @@ A software-first industrial hazard-monitoring prototype that combines simulated 
 - [Technology stack](#technology-stack)
 - [Quick start](#quick-start)
 - [Running the system](#running-the-system)
+- [Deterministic simulation and telemetry replay](#deterministic-simulation-and-telemetry-replay)
 - [Models and evaluation](#models-and-evaluation)
 - [Decision engine and response](#decision-engine-and-response)
 - [Web dashboard and APIs](#web-dashboard-and-apis)
@@ -181,6 +182,21 @@ python scripts/check_face_setup.py
 The camera may be specified as an index (e.g. `0`), video path or image directory. A camera must be available for camera/people operation; no sample video is bundled. Face enrollment and zones are explained in [docs/PERSONNEL.md](docs/PERSONNEL.md).
 
 The serial mode (`--port COM3`) and HTTP mode (`--http-ingest --dashboard` with a separate device key) are **hardware-dependent interfaces**, not required for this demo. Follow [deployment notes](docs/DEPLOY.md); do not connect a production load. Console `--duration` controls runtime; the dashboard stays active until stopped. `--no-ml` disables the state/early-warning and live LSTM branch; do not include `--camera` in a strictly rule-only comparison because the camera branch is initialized separately.
+
+## Deterministic simulation and telemetry replay
+
+Use the dedicated offline replay module for reproducible testing, without connecting hardware, loading live models, sending real notifications, or opening the operator's database. The four scenarios support a fixed seed, virtual clock and optional injected missing sensor fields. A versioned recording captures exact inputs and frozen policy; replay processes them through the actual software pipeline with in-memory commands, notifications and SQLite.
+
+```powershell
+python -m src.replay record --scenario gas_leak --seed 2026 --steps 180 --out data/replay/gas_input.json
+python -m src.replay run --input data/replay/gas_input.json --out data/replay/gas_run1.json
+python -m src.replay run --input data/replay/gas_input.json --out data/replay/gas_run2.json --expect data/replay/gas_run1.json
+python -m scripts.verify_replay
+```
+
+The tool refuses to overwrite recordings/reports and ignores local `data/replay/` content in Git. Existing chronological sensor CSV logs can be imported with `python -m src.replay from-csv --input data/logs/sensor_log.csv --out data/replay/imported.json`; this captures current policy and rule inputs only, not the historical live model/configuration. For ordinary live simulation, `src.main --sim --seed 2026` sets the noise seed but not the wall-clock epoch.
+
+[Recording JSON Schema](src/telemetry_schema.json) · [Phase 3 learning and verification guide](docs/PHASE3_REPLAY_LEARNING.md) · [Reference matrix](evaluation/replay-reference.json). All eight scenario/mode cases (1,440 frames per pass) matched in the local Python 3.12.16 / NumPy 1.26.4 environment. This is software repeatability, not physical hazard validation or ML accuracy.
 
 ## Models and evaluation
 
@@ -398,6 +414,7 @@ See the [release readiness checklist](docs/RELEASE_READINESS.md) for detail.
 | [Architecture](docs/ARCHITECTURE.md) | Flow, component responsibilities, scoring and source-file map |
 | [Phase 1 architecture learning guide](docs/PHASE1_ARCHITECTURE_LEARNING.md) | Typed policy snapshots, adapters, dependency injection and regression evidence |
 | [Phase 2 API learning guide](docs/PHASE2_API_LEARNING.md) | Versioned routing, authentication, OpenAPI schemas and contract tests |
+| [Phase 3 replay learning guide](docs/PHASE3_REPLAY_LEARNING.md) | Seeded telemetry, virtual clock, frozen policy, offline replay and verification |
 | [API and database](docs/API_AND_DATABASE.md) | All routes, request/response contract, SQLite schema and retention |
 | [Deployment](docs/DEPLOY.md) | Modes, local setup, access and backups |
 | [Notifications](docs/NOTIFICATIONS.md) | Gmail, WhatsApp, both channels and independent tests |

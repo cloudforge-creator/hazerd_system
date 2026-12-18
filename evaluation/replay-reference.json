@@ -1,0 +1,167 @@
+{
+  "cases": [
+    {
+      "identical": true,
+      "input_sha256": "52b77a0c22d499b14cf9231aafa8f2d8b8adc1afb1d1ef902e84a771a6ee2df1",
+      "report_sha256": "3fcba66c53b4dd573d7061f1de8abcda897d2b64025e9facc19bbe22b6391333",
+      "scenario": "normal",
+      "signal_mode": "rules",
+      "summary": {
+        "early_warning_frames": 0,
+        "faulted_frames": 0,
+        "frames": 180,
+        "levels": {
+          "CRITICAL": 0,
+          "SAFE": 180,
+          "WARNING": 0
+        },
+        "notification_intents": 0,
+        "software_shutdown_commands": 0
+      }
+    },
+    {
+      "identical": true,
+      "input_sha256": "21065f43eed3ef1d9c582943273cc0fe63e1829712d38ec7fdb0bc601318e1e6",
+      "report_sha256": "9f6acd0a5622dc0749e34c81ea1b5d3a899d749f0e62fc717a836fc7d00dc90f",
+      "scenario": "normal",
+      "signal_mode": "synthetic",
+      "summary": {
+        "early_warning_frames": 47,
+        "faulted_frames": 0,
+        "frames": 180,
+        "levels": {
+          "CRITICAL": 0,
+          "SAFE": 4,
+          "WARNING": 176
+        },
+        "notification_intents": 9,
+        "software_shutdown_commands": 0
+      }
+    },
+    {
+      "identical": true,
+      "input_sha256": "1ffdf1af29b9efaa7433211d071c97698389fefe66df8b0203232d28c051080d",
+      "report_sha256": "5d755bcc3ad8c269c93fa83aba28c0afd7016faae5f1f292482caa1fd8c58e11",
+      "scenario": "gas_leak",
+      "signal_mode": "rules",
+      "summary": {
+        "early_warning_frames": 12,
+        "faulted_frames": 0,
+        "frames": 180,
+        "levels": {
+          "CRITICAL": 121,
+          "SAFE": 46,
+          "WARNING": 13
+        },
+        "notification_intents": 4,
+        "software_shutdown_commands": 1
+      }
+    },
+    {
+      "identical": true,
+      "input_sha256": "e619e7041e2e7fc7663bd971d8025a8b7e214fd0a0e1a2305a52c9fd7e541448",
+      "report_sha256": "475edc8b5fca31ecd2190f6e5bf393d7288650248a8927b69cd95b226c738b99",
+      "scenario": "gas_leak",
+      "signal_mode": "synthetic",
+      "summary": {
+        "early_warning_frames": 21,
+        "faulted_frames": 0,
+        "frames": 180,
+        "levels": {
+          "CRITICAL": 136,
+          "SAFE": 4,
+          "WARNING": 40
+        },
+        "notification_intents": 10,
+        "software_shutdown_commands": 1
+      }
+    },
+    {
+      "identical": true,
+      "input_sha256": "b2258772e5f300c125aba2ec81ec4c0e344cd2141c51f7c91ad5f8d58e4d6c57",
+      "report_sha256": "b02566a51dc3f4c072b3fd36133919f1005ce2fb65371723a8b331f6ac8413e1",
+      "scenario": "overheat",
+      "signal_mode": "rules",
+      "summary": {
+        "early_warning_frames": 22,
+        "faulted_frames": 0,
+        "frames": 180,
+        "levels": {
+          "CRITICAL": 74,
+          "SAFE": 49,
+          "WARNING": 57
+        },
+        "notification_intents": 4,
+        "software_shutdown_commands": 1
+      }
+    },
+    {
+      "identical": true,
+      "input_sha256": "995903c41785c9a7a190a2d0a5f5ff335c9c36f94fc4914cbfd141088c12b708",
+      "report_sha256": "b6e47573eccdd3d41c4d306b57bc15acef645ce5976f3379033672cbd7aee389",
+      "scenario": "overheat",
+      "signal_mode": "synthetic",
+      "summary": {
+        "early_warning_frames": 21,
+        "faulted_frames": 0,
+        "frames": 180,
+        "levels": {
+          "CRITICAL": 136,
+          "SAFE": 4,
+          "WARNING": 40
+        },
+        "notification_intents": 10,
+        "software_shutdown_commands": 1
+      }
+    },
+    {
+      "identical": true,
+      "input_sha256": "e45d0a7b57f38ce37cabdc2baf74ae093cc0398c89e97c11273c3d17ad07da79",
+      "report_sha256": "a1632b6c891ba23598b70f4f564400e4df736428080e64fd40d15916cb059fbe",
+      "scenario": "fire",
+      "signal_mode": "rules",
+      "summary": {
+        "early_warning_frames": 5,
+        "faulted_frames": 0,
+        "frames": 180,
+        "levels": {
+          "CRITICAL": 140,
+          "SAFE": 35,
+          "WARNING": 5
+        },
+        "notification_intents": 4,
+        "software_shutdown_commands": 1
+      }
+    },
+    {
+      "identical": true,
+      "input_sha256": "e16ecf90fc5cb7e0e8c267de81dee7ff8a4c38942232a68ec2df416631e98357",
+      "report_sha256": "41b3117d841125be33fb392c1fddb2a18819c7c8bf9bc866bc517a66169881f6",
+      "scenario": "fire",
+      "signal_mode": "synthetic",
+      "summary": {
+        "early_warning_frames": 18,
+        "faulted_frames": 0,
+        "frames": 180,
+        "levels": {
+          "CRITICAL": 147,
+          "SAFE": 4,
+          "WARNING": 29
+        },
+        "notification_intents": 10,
+        "software_shutdown_commands": 1
+      }
+    }
+  ],
+  "dt": 0.5,
+  "evidence_version": 1,
+  "runtime": {
+    "numpy": "1.26.4",
+    "python": "3.12.16"
+  },
+  "scope": "offline synthetic software repeatability only",
+  "seed": 2026,
+  "start_timestamp": 1000.0,
+  "steps_per_case": 180,
+  "total_frames_per_pass": 1440
+}

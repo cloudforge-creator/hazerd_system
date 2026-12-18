@@ -68,7 +68,7 @@ The versioned interface is documented in [OpenAPI 3.1 JSON](../src/dashboard/ope
 
 Before the first completed cycle some decision/reading fields are null. AI status is informational; it does not guarantee a model has completed warm-up or been validated. Relay/buzzer values represent responder state, not hardware feedback. Simulated reading age is reported as zero; real readings use elapsed time since timestamp.
 
-History rows correspond to `sensor_readings` in the schema below and use Unix seconds for `ts`. Alert rows have `id`, `ts`, `level`, `message` and `status`; status is ACTIVE or ACKNOWLEDGED in normal application behavior. Alert acknowledgment is an application action; it does not clear the physical hazard or reset the latch.
+History rows correspond to `sensor_readings` in the schema below and use Unix seconds for `ts`. Alert rows have `id`, `ts`, `level`, `message` and `status`; an early-warning alert may use `EARLY_WARNING` as its kind in addition to hazard levels. Status is ACTIVE or ACKNOWLEDGED in normal application behavior. Alert acknowledgment is an application action; it does not clear the physical hazard or reset the latch.
 
 After signing in, the browser itself can open `/api/v1/status`, `/api/v1/history?n=10` and `/api/v1/alerts?active=1`; sensitive responses should remain local/private. Use `curl.exe http://127.0.0.1:5000/api/v1/health` for a session-free local health check.
 

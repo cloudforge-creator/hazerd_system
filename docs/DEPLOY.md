@@ -21,6 +21,10 @@ Create a dashboard user first: `python -m src.users add admin --role admin`. For
 
 Optional camera/face features: `python -m pip install -r requirements-ml.txt` and see [personnel setup](PERSONNEL.md). The repository includes portable fire CNN weights and metadata; training is not required just to reconstruct that model. Check startup model status instead of assuming any model is active. Real camera and personnel accuracy are unverified.
 
+## Offline deterministic replay
+
+Use `python -m src.replay record --scenario gas_leak --seed 2026 --out data/replay/input.json`, then `python -m src.replay run --input data/replay/input.json --out data/replay/report.json`. With a repeat run, pass `--expect data/replay/report.json` and a new output filename. This is separate from the live CLI and has no device, network notification, camera, or production database access. See [Phase 3 replay learning](PHASE3_REPLAY_LEARNING.md) for CSV import, validation and limitations. Keep real recordings private.
+
 ## Device modes (planned/supervised hardware validation only)
 
 - The Uno interface uses `--port COM3` (replace with the existing port); serial reader sends HEARTBEAT on valid readings and the firmware source checks a 2.5-second timeout. The firmware is compiled in CI, not uploaded or electrically tested.

@@ -18,3 +18,6 @@ data/runtime_config.json
 /data/notifications.gmail.json
 /data/notifications.whatsapp.json
 /data/notifications.both.json
+
+# Local telemetry recordings and replay reports may contain operational data.
+/data/replay/

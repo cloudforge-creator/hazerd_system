@@ -120,6 +120,22 @@ Canonical `Reading` fields: timestamp (Unix seconds), `gas_raw` (integer 0–102
 
 `Signals` carries `gas_risk`, `temp_anomaly`, `fire_prob`, `ml_hazard`, `ml_early_prob`, `ml_early_alarm` and `people_in_hazard`; model fields may be `None`. Combined providers select maximum available numeric values, OR the early-alarm flag and merge person labels. The decision engine returns `Decision`: timestamp, level, fused/sub-scores, predicted score/level, early warning, degraded flag, reasons, actions, ML score. `LiveState` adds uptime, step/error count, runner status and executed commands.
 
+## Offline telemetry and replay
+
+```mermaid
+flowchart LR
+  A["Seeded scenario or raw CSV"] --> T["Versioned telemetry + frozen policy"]
+  T --> V["Schema / semantic validation"]
+  V --> RR["ReplayReader + virtual clock"]
+  RR --> H["Actual HazardSystem"]
+  H --> CM["In-memory commands and notification intents"]
+  H --> DB2["In-memory SQLite"]
+  CM --> REPORT["Canonical replay report"]
+  DB2 --> REPORT
+```
+
+The offline tool captures exact ordered frame values and signals, not merely a scenario label. It injects the recorded DecisionSettings and response cooldowns, uses the same decision/response/persistence code as monitoring, and isolates all outputs from live hardware and external services. Read [the Phase 3 learning guide](PHASE3_REPLAY_LEARNING.md) for schema, file bounds and comparison commands.
+
 ## Decision logic
 
 [config.py](../src/config.py) supplies defaults, some of which are editable through [runtime_config.py](../src/runtime_config.py). These are prototype numerical settings, not validated exposure/safety limits. `DecisionSettings.capture()` copies all decision-policy values and named model weights into one immutable, validated snapshot under the runtime configuration lock. A default engine gets a fresh snapshot per decision; an explicitly injected policy stays fixed. The dashboard uses a validated, locked update and atomic file replacement before applying edits. See [Phase 1 architecture and learning](PHASE1_ARCHITECTURE_LEARNING.md) for implementation details and regression evidence.
@@ -177,7 +193,10 @@ The UCI 128-feature gas-array experiments are research and are not the live RF s
 | [contracts.py](../src/contracts.py) | Structural SensorReader, SignalProvider, CommandSink and Notifier protocols |
 | [runtime_config.py](../src/runtime_config.py) | Strict field parsing, cross-field validation, atomic persistence and locked live update |
 | [sensor_reader.py](../src/sensor_reader.py) | Canonical Reading, finite/integer/range validation, serial parsing/I/O and heartbeats |
-| [simulator.py](../src/simulator.py) | Four deterministic demo profiles and simulated command history |
+| [simulator.py](../src/simulator.py) | Four seeded demo profiles, optional fixed virtual epoch and simulated command history |
+| [telemetry.py](../src/telemetry.py) | Offline v1 recording, validation, CSV import and canonical hashing |
+| [telemetry_schema.json](../src/telemetry_schema.json) | Machine-readable recording schema |
+| [replay.py](../src/replay.py) | Offline reader/clock, isolated software command and notification intents, actual pipeline and in-memory SQLite report |
 | [ingest.py](../src/ingest.py) | HTTP reading queue, timeout faults, outbound command buffer |
 | [features.py](../src/features.py) | Shared rolling buffer and 17 training/runtime features |
 | [ai_runtime.py](../src/ai_runtime.py) | Load trained RF state and early model, verify feature schema, debounce predictions |
@@ -244,6 +263,7 @@ The UCI 128-feature gas-array experiments are research and are not the live RF s
 | [scripts/download_face_models.py](../scripts/download_face_models.py) | Fetch face model files if needed |
 | [scripts/check_face_setup.py](../scripts/check_face_setup.py) | Local camera/model diagnostic |
 | [scripts/trace_decisions.py](../scripts/trace_decisions.py) | Deterministic synthetic decision trace for before/after software comparison |
+| [scripts/verify_replay.py](../scripts/verify_replay.py) | Repeatability matrix over four scenarios and two signal modes |
 | [scripts/benchmark_cnn.py](../scripts/benchmark_cnn.py) | CNN inference benchmark |
 | [scripts/webcam_validate.py](../scripts/webcam_validate.py) | Webcam validation workflow |
 | [scripts/verify_temperature_lstm.py](../scripts/verify_temperature_lstm.py) | Reproduce bundled NAB research metrics with source CSV/labels |
@@ -254,6 +274,8 @@ The UCI 128-feature gas-array experiments are research and are not the live RF s
 | File | Covered area |
 |---|---|
 | [test_architecture_phase1.py](../tests/test_architecture_phase1.py) | Typed contracts, isolated policy, coherent snapshots, malformed edits, persistence failure and regression equivalence |
+| [test_api_v1.py](../tests/test_api_v1.py) | Versioned JSON API contract and compatibility |
+| [test_replay.py](../tests/test_replay.py) | Versioned recording validation, deterministic complete-cycle replay, isolation, fault windows and CSV import |
 | [test_m1.py](../tests/test_m1.py) | Reading parsing/validation and simulation |
 | [test_decision_engine.py](../tests/test_decision_engine.py) | Risk decisions, fusion guards, hysteresis and prediction |
 | [test_response.py](../tests/test_response.py) | Commands, latching and notification trigger behavior |
