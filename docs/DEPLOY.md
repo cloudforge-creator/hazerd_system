@@ -1,34 +1,65 @@
 # Running and deploying
 
-## Modes
+[Back to README](../README.md) · [API and database](API_AND_DATABASE.md) · [Notification setup](NOTIFICATIONS.md)
+
+The supported and verified scope is the software/simulator, with optional vision and provider adapters. This is not a production safety installation. Run only in a controlled environment; do not connect real machinery or rely on this prototype for safety. Physical validation requires an appropriate independently supervised test setting.
+
+## Demo modes (PowerShell)
+
+From the repository root in an activated Python 3.10 venv:
+
 | Goal | Command |
 |---|---|
-| Demo without hardware | `scripts\run_dashboard.bat --sim --scenario gas_leak` |
-| Arduino over USB | `scripts\run_dashboard.bat --port COM3` |
-| ESP32 over Wi-Fi (HTTP) | `set HAZARD_DEVICE_KEY=<long random secret>` then `scripts\run_dashboard.bat --http-ingest`; flash `arduino/esp32_http/esp32_http.ino` with the same key and your PC's address (untested on a board) |
-| + live camera and people | add `--camera 0 --people` (see docs/PERSONNEL.md) |
-| + fire CNN | train it first (docs/COLAB.md), then add `--camera 0` |
-Console mode (no web page): omit `--dashboard` in `python -m src.main ...`.
+| Console simulation | `python -m src.main --sim --scenario gas_leak --duration 40 --no-notify` |
+| Dashboard | `python -m src.main --sim --scenario gas_leak --dashboard --no-notify` |
+| Windows launcher | `.\scripts\run_dashboard.bat --sim --scenario gas_leak --no-notify` |
+| Camera and people | `python -m src.main --sim --scenario normal --dashboard --camera 0 --people --no-notify` |
+| Recorded camera input | `python -m src.main --sim --scenario normal --dashboard --camera demo_video.mp4 --no-notify` (provide video locally) |
+| Alternate local database | `python -m src.main --sim --dashboard --db data/demo.db --no-notify`; create users in the same file first |
 
-## Notifications (Telegram / e-mail / webhook)
-Copy `data/notifications.example.json` to `data/notifications.json`, set `"enabled": true` for what you use, and put the
-SECRETS in environment variables named in the file (never in the file): `HAZARD_TG_TOKEN`, `HAZARD_SMTP_USER`,
-`HAZARD_SMTP_PASS`, `HAZARD_WEBHOOK_SECRET`. Restart, then press **Send test notification** on the Configuration page.
-Audiences: warnings go to the *admin* lists; CRITICAL and EMERGENCY go to *admin* and *user* lists. Sending is queued in a
-background thread, so a dead network cannot delay the shutdown logic; delivery results appear in the System log.
-Telegram: create a bot with @BotFather, send it a message, and read your chat id from the bot's `getUpdates`.
+Create a dashboard user first: `python -m src.users add admin --role admin`. For an alternate database: `python -m src.users --db data/demo.db add admin --role admin`. Do not repeatedly create the same username. The default address is http://127.0.0.1:5000 . Stop one run before starting another with the same port.
 
-## Behaviour you should know
-- The software attempts to shut the relay down if the monitoring loop reaches its consecutive-error limit or the link fails. This is a software command, not proof of physical fail-safe behavior; verify the actual relay polarity, power-loss state, and supervised low-voltage behavior on the target hardware before making a physical fail-safe claim. After an outage press **Re-arm machine** (allowed only when SAFE).
-- HTTP ingest: commands such as `RELAY:0` reach the device in the reply to its next reading, so allow up to one poll interval (0.5 s) of delay.
-- Dashboard is plain HTTP on this machine only. To expose it to a network use a TLS reverse proxy or a VPN, and keep `--host` at the default otherwise.
-- Back up `data/hazard.db` (all settings, users, people templates, logs) and `data/secret_key`. Keep both private.
+Optional camera/face features: `python -m pip install -r requirements-ml.txt` and see [personnel setup](PERSONNEL.md). The repository includes portable fire CNN weights and metadata; training is not required just to reconstruct that model. Check startup model status instead of assuming any model is active. Real camera and personnel accuracy are unverified.
 
-## Start automatically when Windows starts (Task Scheduler)
+## Device modes (planned/supervised hardware validation only)
+
+- The Uno interface uses `--port COM3` (replace with the existing port); serial reader sends HEARTBEAT on valid readings and the firmware source checks a 2.5-second timeout. The firmware is compiled in CI, not uploaded or electrically tested.
+- The ESP32 interface uses `--http-ingest --dashboard` and a separately generated random `HAZARD_DEVICE_KEY` of at least 16 characters. The firmware uses the same key to POST to `/api/ingest`; commands arrive with replies and are not confirmed actuator state. The ESP32 sketch is not validated on a board.
+- Device input must not share a production machine or actuate real loads until supervised validation and separate safety controls are established. Hardware mode does not fall back to the simulator. See [hardware planning](HARDWARE.md) for scope and [device API](API_AND_DATABASE.md#device-ingestion) for protocol.
+
+## Notifications
+
+See [independent Gmail, WhatsApp, both and other channels](NOTIFICATIONS.md). For the default common config, copy `data/notifications.example.json` to `data/notifications.json` and provide provider credentials in the environment. For individual modes use an explicit `--notify-config` path. By default provider credentials/config might be absent; the local log notifier still records requests. Keep provider flags off with `--no-notify` during routine simulations. The dashboard test button queues a real provider request if configured; only use consenting recipients.
+
+## Operational behavior and access
+
+- The monitoring loop's 20-consecutive-exception guard attempts a relay shutdown command and sets a monitoring-stopped status; failures are recorded separately. No physical relay acknowledgment is implemented. The health endpoint signals runner failure, not field safety or device validity.
+- Software latch re-arm is admin-only and allowed only in SAFE. A displayed relay state is not a physical measurement.
+- Default bind is `127.0.0.1:5000` (plain HTTP). Do not expose directly to the Internet. If remote development access is essential, use a correctly configured TLS reverse proxy or VPN and restricted network permissions, with session/security review.
+- Use configured admin and viewer accounts rather than sharing credentials. Never include the session key or notification credentials in screenshots.
+- The SQLite database contains user password hashes, events and potentially biometric templates; protect it and backups. Stop the dashboard before a simple file backup. Also protect `data/runtime_config.json`, `data/zones.json`, the local notification JSONs and `data/secret_key` or externally provided `HAZARD_SECRET`. These settings are not all in SQLite.
+- The dashboard runner prunes old sensor readings; CSV, alerts/other log retention are separate. Monitor disk use.
+
+## FYP software demonstration checklist
+
+- [ ] Prepare a fresh/isolated demo database and administrator; no real recipient config required.
+- [ ] Run normal simulation, verify readings/SAFE, confirm `/healthz` and current model status.
+- [ ] Start gas-leak, overheat or fire simulation separately; observe warning/critical transitions, software shutdown latch and events. Do not trigger real messages or physical loads.
+- [ ] Show alert acknowledgment, viewer/admin permissions, logs and config validation using the UI. Re-arm only once SAFE.
+- [ ] Optionally show live camera or consented recorded footage and explain CNN corroboration and research LSTM boundary; face recognition requires consent.
+- [ ] Open `/api/status` and history while signed in; inspect the demo SQLite file read-only.
+- [ ] Present the dated evaluation results, failed C2 target, model limitations and software-only scope. Do not describe CI compile as physical testing.
+- [ ] Capture genuine screenshots of this demonstration if needed for a report; avoid exposing faces, names, credentials or private alerts. No fabricated screenshots are supplied.
+
+## Updating a local Git checkout
+
+Stop the dashboard, preserve/backup local data and review local changes first.
+
+```powershell
+git status
+git pull --ff-only origin main
+python -m pip install -r requirements.txt
+python -m pytest -q
 ```
-schtasks /Create /TN "HazardMonitor" /SC ONSTART /RL HIGHEST /TR "\"C:\path\to\hazard_system\scripts\run_dashboard.bat\" --port COM3"
-```
-Test it by rebooting. Check the System log afterwards.
 
-## Updating
-Stop the dashboard, replace the files, run `pip install -r requirements.txt`, `python -m pytest -q`, start again. Your `data/` folder is untouched.
+Optional extras may need reinstalling when dependencies change. Do not overwrite local settings or retrain models unless intended. The ZIP download is a snapshot without Git history; cloning is preferable if future updates are expected.

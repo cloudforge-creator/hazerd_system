@@ -13,11 +13,11 @@ not be seen at all. It supports safety procedures; it does not replace lock-out,
    top of that script if your network blocks the download).
 3. `python scripts/check_face_setup.py` while standing in front of the webcam. You want 1 face, a face width of at least
    60 px, and a similarity between two frames well above the threshold (0.363).
-4. Start: `scripts\run_dashboard.bat --port COM3 --camera 0 --people` (or `--sim --camera 0 --people` to try it without sensors;
+4. Start: `scripts\run_dashboard.bat --port COM3 --camera 0 --people` (or `--sim --camera 0 --people --no-notify` to try it without sensors or external messages;
    `--camera video.mp4` or `--camera some_folder` also work).
 
 ## Enrol people (admin, Personnel page)
-- Tick the consent box only if the person has been told and agreed. Face templates are biometric data.
+- Tick the consent box only if the person has been told and agreed. Face templates are biometric data. Emergency messages, when configured, may include names/designations (see notification setup); keep recipient lists, footage, database and backups private.
 - Add 3-5 photos per person (one person per photo, different angles/lighting), or press **Capture from camera** while they
   look at the camera. Only numbers (templates) are stored, never the photos; delete a person and their templates and
   events are removed.

@@ -1,6 +1,6 @@
 # Using and validating the fire CNN on your laptop camera
 
-The CNN is already integrated (`fire CNN loaded` when you start the system). These steps check that it behaves on **your** camera.
+The CNN is integrated via the checked-in portable weights and metadata; check the actual startup status with optional ML dependencies installed. A missing model or camera is not proof that fire is absent. These steps check that it behaves on **your** camera.
 Run everything from the project folder with the virtual environment active. `--source 0` is the laptop camera (try 1 if needed).
 
 ## 1. See it working (2 minutes)
@@ -8,7 +8,7 @@ Run everything from the project folder with the virtual environment active. `--s
 python scripts/webcam_validate.py live
 ```
 A window shows the camera and the raw CNN fire score. These bands describe the CNN score only: LOW below 0.40, WARNING from 0.40, ELEVATED from 0.70 and HIGH from 0.80. They are **not** the final engine level. The runtime engine caps CNN-only evidence below CRITICAL; a CNN-driven CRITICAL decision requires independent gas, temperature or flame-sensor corroboration. Press q to quit.
-Use it with the whole system: `python -m src.main --sim --scenario normal --camera 0 --dashboard`, then open http://127.0.0.1:5000 and the Camera page.
+Use it with the whole system: `python -m src.main --sim --scenario normal --camera 0 --dashboard --no-notify`, then open http://127.0.0.1:5000 and the Camera page.
 
 To time capture plus the CNN on your machine (budget 500 ms per cycle): `python scripts/benchmark_cnn.py`.
 
@@ -23,7 +23,7 @@ Play a fire video on a phone or a second screen and hold it in front of the came
 ```powershell
 python scripts/webcam_validate.py record --label fire --minutes 4
 ```
-This is a screen recapture, so it shows that the model reacts, not how it does on real flame. A supervised candle flame, away from the sensors and anything flammable, is a better test.
+This is a screen recapture, so it shows that the model reacts, not how it does on real flame. Do not create a flame or gas hazard to test software. Any physical hazard validation is outside this baseline and requires a qualified, controlled facility.
 
 ## 4. Get the verdict
 ```powershell

@@ -1,4 +1,6 @@
-# Hardware shopping list and wiring
+# Future hardware planning (software-only deliverable)
+
+This is a proposed bill of materials and pin mapping, not a verified physical build. The repository's Uno source has been compiled in CI; board upload, electrical safety, relay polarity, power-loss behavior, sensor calibration and ESP32 functionality remain unverified. Use only appropriate low-voltage supervised lab validation; do not connect mains or a production load.
 
 ## Must buy (core prototype)
 | # | Item | Qty | WBS | Notes |
@@ -23,13 +25,13 @@
 - Spare MQ-2 and flame sensor (cheap, and they fail)
 
 ## Optional upgrades
-- ESP32 DevKit (Wi-Fi/MQTT instead of USB serial)
+- ESP32 DevKit (Wi-Fi/HTTP instead of USB serial; HTTP sketch provided)
 - 16x2 I2C LCD
 - MQ-135 (air quality) for a second gas channel
 - Raspberry Pi 4 for a standalone deployment demo
 
-## Test materials (safe, small quantities, ventilated room)
-- Butane lighter (release unlit gas near MQ-2), candle (flame sensor), hair dryer (temperature)
+## Future validation
+- Use simulator scenarios and existing recorded test data for software demonstrations. Physical gas, heat and flame testing requires a qualified controlled facility and approved procedures; do not create hazards for a student demo.
 
 ## Wiring (Arduino Uno)
 | Part | Part pin | Arduino pin |

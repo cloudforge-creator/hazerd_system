@@ -1,150 +1,416 @@
 # Predictive AI Hazard Detection and Prevention System
 
-Built phase by phase from the project WBS. **Software only for now - the simulator stands in for the hardware.**
-When the hardware arrives: flash `arduino/hazard_sensors/hazard_sensors.ino`, then run with `--port`.
+**BS Software Engineering Final Year Project | NUML Faisalabad Campus**
 
-## Status
+[![Software CI](https://github.com/cloudforge-creator/hazerd_system/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cloudforge-creator/hazerd_system/actions/workflows/ci.yml)
+![Python 3.10](https://img.shields.io/badge/Python-3.10-blue)
+![Scope](https://img.shields.io/badge/Scope-Software%20prototype-orange)
 
-**Delivery scope:** software implementation and simulator evaluation. Physical hardware, real-camera validation, live notification delivery and field safety qualification are not included in the verified software baseline. The system is an academic prototype, not certified industrial safety equipment.
-| Phase | WBS | Status |
+A software-first industrial hazard-monitoring prototype that combines simulated or incoming sensor readings, machine-learning risk estimation, optional camera-based fire detection, early-warning forecasting, local response commands, persistent event records and an authenticated web dashboard.
+
+> **Scope and safety:** The verified deliverable is an academic software prototype and simulator evaluation. Arduino/ESP32 firmware source is provided, but calibrated physical sensors, real relay actuation, in-domain camera/personnel accuracy, live notification delivery and field safety certification are not established. It is not a certified alarm, fire-detection or industrial control system. Do not connect it to production machinery or rely on it for life safety.
+
+## Contents
+
+- [Project overview](#project-overview)
+- [Implementation status](#implementation-status)
+- [Architecture and workflow](#architecture-and-workflow)
+- [Technology stack](#technology-stack)
+- [Quick start](#quick-start)
+- [Running the system](#running-the-system)
+- [Models and evaluation](#models-and-evaluation)
+- [Decision engine and response](#decision-engine-and-response)
+- [Web dashboard and APIs](#web-dashboard-and-apis)
+- [Database and persistence](#database-and-persistence)
+- [Notifications](#notifications)
+- [Repository structure](#repository-structure)
+- [Testing and CI/CD](#testing-and-cicd)
+- [Security and reliability](#security-and-reliability)
+- [Known limitations and future work](#known-limitations-and-future-work)
+- [Documentation and references](#documentation-and-references)
+- [Project team](#project-team)
+
+## Project overview
+
+### Problem statement
+
+Reactive monitoring may identify hazards only after a threshold is exceeded. This project explores how sensor rules, time-series features, machine learning and visual evidence can support earlier warnings and more traceable software decisions for gas leakage, rising temperature and fire.
+
+### Objectives
+
+- Collect, parse and validate gas ADC, temperature, humidity and flame readings through simulation, serial or HTTP ingestion.
+- Detect and classify risk into SAFE, WARNING or CRITICAL, with explicit degraded operation when readings are invalid.
+- Predict possible critical conditions and provide warning lead time where feasible.
+- Fuse rule and available AI scores conservatively; AI does not suppress rule evidence.
+- Produce software alarm, notification and latched relay commands, with authorized manual re-arming.
+- Record readings, alerts, system events and personnel-zone events for monitoring and analysis.
+- Support operator/admin access, camera viewing, optional consent-based face recognition and configurable zones.
+- Evaluate the software with repeatable tests and disclose both met and unmet acceptance targets.
+
+## Implementation status
+
+| Module | WBS | Status and evidence |
 |---|---|---|
-| M1 data collection, simulator, validation | 4.0 | done |
-| M3 decision engine, fusion, early-warning baseline | 6.0 | done (rule-based; AI scores plug in via `Signals`) |
-| M4 response: buzzer, notifications, latched relay shutdown | 7.0 | done (notifier is a log stub) |
-| Storage (SQLite) and end-to-end pipeline | 3.4, 9.x | done |
-| M2a ML hazard-state + early-warning models (synthetic bootstrap), UCI gas validation script | 5.0 | done |
-| M2b Temperature LSTM (NAB validated; device retrain pending) | 5.0 | done (see honest result below) |
-| M2c Fire CNN: leak-safe manifest, train, runtime camera | 5.0 | **trained on D-Fire (Colab): test F1 0.881, recall 0.892, below the 0.90 / 0.92 targets**; loaded from `models/fire_cnn.keras` (portable `fire_cnn_weights.npz` fallback); not yet validated on your own camera. CNN-only evidence is capped below CRITICAL until a physical sensor corroborates it. |
-| M5 Flask admin dashboard: login, roles, live monitoring, alerts, logs, config, camera, personnel, users | 8.0 | implemented; package test records describe HTTP integration checks. Browser visual review and live camera operation still require a local run; face accuracy is unmeasured |
-| Testing/evaluation C1-C5, docs | 10.0, 12.0 | suite run on the project machine; latest committed report: `evaluation/ci-results/REPORT.md` and `evaluation/ci-results/results.json`; real-hardware data pending |
+| M1 — data acquisition | 4.0 | Simulator, serial parser, validation and HTTP ingestion implemented; physical calibration pending |
+| M2 — algorithms and AI | 5.0 | Synthetic RF state / early-warning artifacts bundled; fire CNN portable weights bundled; NAB LSTM research release bundled; live-device LSTM not bundled |
+| M3 — decision and prediction | 6.0 | Rule scoring, weighted available-model ensemble, corroboration guards, hysteresis and early warning implemented |
+| M4 — response and alerts | 7.0 | Buzzer/relay commands, latch, local logging and optional asynchronous email, WhatsApp, Telegram and webhook implemented; real delivery/actuation unverified |
+| M5 — dashboard and access | 8.0 | Flask dashboard, login/roles, charts, history, settings, alerts, camera, personnel and user administration implemented |
+| Integration and storage | 3.4 / 9.x | End-to-end pipeline, SQLite persistence and CSV logging implemented |
+| Testing and documentation | 10.0 / 12.0 | Python CI, Uno firmware compile and full simulated C1–C5 run completed; acceptance gaps remain |
 
-## Release readiness
+**Readiness:** Not yet release-ready as a safety system. See [software release readiness](docs/RELEASE_READINESS.md) for evidence and open acceptance gates.
 
-See [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md) for the current acceptance gates, measured limitations, and the distinction between software verification and hardware-dependent validation. The project is an academic software prototype and is not certified safety equipment.
+## Architecture and workflow
 
-## Setup (Windows PowerShell)
-Use Python 3.10 for the project environment. **Latest local verification (2026-11-13): 170 tests passed** in the project environment. GitHub Actions run `43183400240` on commit `c2bb0f9` passed the Python test suite, Arduino Uno firmware source compilation, deterministic ML baseline training, PR smoke evaluation, and evaluation artifact upload. Full C1-C5 evaluation is intentionally reserved for `push` to `main` or manual `workflow_dispatch`; it was skipped in this pull-request run. The local full C1-C5 result and hosted PR smoke result are separate pieces of evidence.
+```mermaid
+flowchart TD
+    subgraph Inputs
+      S["Simulator: normal / gas leak / overheat / fire"]
+      U["Arduino Uno serial"]
+      H["ESP32 / HTTP sensor input"]
+      CAM["Optional camera / video / images"]
+    end
+    S --> R["Reading + validation"]
+    U --> R
+    H --> R
+    CAM --> HUB["CameraHub"]
+    HUB --> CNN["Fire CNN"]
+    HUB --> P["Face detection / tracking / zones"]
+    R --> RULE["Physical sensor rules"]
+    R --> RF["RF state / early-warning features"]
+    R --> TEMP["Device-trained LSTM (optional, not bundled)"]
+    RF --> SIG["CombinedSignals"]
+    TEMP --> SIG
+    CNN --> SIG
+    P --> SIG
+    RULE --> DEC["DecisionEngine: guarded fusion + trend forecast"]
+    SIG --> DEC
+    DEC --> RESP["ResponseManager: commands + notification queue"]
+    DEC --> DB["SQLite readings / events / alerts"]
+    R --> CSV["CSV sensor log"]
+    P --> DB
+    RESP --> OUT["Simulator / serial / HTTP command transport"]
+    RESP --> N["Log / configured notification providers"]
+    N --> DB
+    DB --> WEB["Flask dashboard and JSON API"]
+    DEC --> LIVE["Runner / LiveState"]
+    LIVE --> WEB
+    HUB --> WEB
+```
+
+The actual per-cycle sequence in [src/pipeline.py](src/pipeline.py) is **read → collect optional AI signals → decide → execute response → persist the cycle → log event/alert transitions**. [src/main.py](src/main.py) assembles the components, and [src/runner.py](src/runner.py) runs the background loop in dashboard mode.
+
+See [Architecture and complete source-file guide](docs/ARCHITECTURE.md) for component responsibilities, interactions, model integration and implementation paths.
+
+## Technology stack
+
+| Layer | Technology / implementation |
+|---|---|
+| Core | Python 3.10, NumPy, pandas, pyserial |
+| ML | scikit-learn, joblib; Random Forest state classifier and histogram gradient-boosting early-warning classifier |
+| Deep learning | TensorFlow/Keras, MobileNetV2 CNN, LSTM research/runtime variants |
+| Vision | OpenCV; YuNet face detection, SFace embedding recognition |
+| Web | Flask, Jinja templates, HTML/CSS/JavaScript, Waitress (Flask fallback) |
+| Storage | SQLite through Python sqlite3; local CSV and JSON |
+| Notifications | SMTP (Gmail), Twilio WhatsApp, Telegram Bot API, HTTP webhook |
+| Device interfaces | Serial Arduino Uno and HTTP ESP32 firmware source |
+| Verification | pytest, GitHub Actions, Arduino CLI, synthetic evaluation suite |
+
+## Quick start
+
+### 1. Clone and install (Windows PowerShell)
+
 ```powershell
+git clone https://github.com/cloudforge-creator/hazerd_system.git
+cd hazerd_system
+
 py -3.10 -m venv venv
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python -m pytest -q
+
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
 
-## Run
+The core setup supports simulation, dashboard and scikit-learn inference without TensorFlow or a physical device. Use `python -m pip install -r requirements-ml.txt` only if you need deep learning and camera/face modules (larger installation). Use `python -m pip install -r requirements-notifications.txt` for Twilio WhatsApp.
+
+The project includes a guided setup helper at [scripts/setup_windows.ps1](scripts/setup_windows.ps1); it also retrains the synthetic ML models and creates an administrator, so use it intentionally rather than automatically overwriting existing model artifacts.
+
+### 2. First simulation (no real notifications)
+
 ```powershell
-python -m src.main --sim --scenario normal   --duration 20
-python -m src.main --sim --scenario gas_leak --duration 40
-python -m src.main --sim --scenario overheat --duration 70
-python -m src.main --sim --scenario fire     --duration 30
-python -m src.main --port COM3               # real hardware, later
+python -m src.main --sim --scenario normal --no-notify --duration 20
+python -m src.main --sim --scenario gas_leak --no-notify --duration 40
+python -m src.main --sim --scenario overheat --no-notify --duration 70
+python -m src.main --sim --scenario fire --no-notify --duration 30
 ```
-Outputs: `data/hazard.db` (SQLite) and `data/logs/sensor_log.csv` (also the raw material for ML datasets).
 
-## Train the ML models (about 1 minute, CPU only)
+The simulator emits virtual readings at 0.5-second intervals (2 Hz). Commands are recorded in software, not sent to a physical relay. The usual outputs are `data/hazard.db` and `data/logs/sensor_log.csv`.
+
+### 3. Start the dashboard
+
+```powershell
+python -m src.users add admin --role admin
+python -m src.users add operator1 --role viewer
+python -m src.main --sim --scenario gas_leak --dashboard --no-notify
+```
+
+Open **http://127.0.0.1:5000** and sign in using the credentials you just created. User creation is a one-time step per database; passwords are entered interactively (at least eight characters). Stop the dashboard with Ctrl+C.
+
+## Running the system
+
+| Use case | Command (from project root, venv active) |
+|---|---|
+| Rule-only console comparison | `python -m src.main --sim --scenario gas_leak --no-ml --no-notify --duration 70` |
+| Dashboard (normal monitoring) | `python -m src.main --sim --scenario normal --dashboard --no-notify` |
+| Dashboard with webcam and personnel | `python -m src.main --sim --scenario normal --camera 0 --people --dashboard --no-notify` |
+| Dashboard with prerecorded video | `python -m src.main --sim --scenario normal --camera demo_video.mp4 --dashboard --no-notify` (provide your own file) |
+| Help / arguments | `python -m src.main --help` |
+
+Optional camera preparation (the included face models may already be present):
+
+```powershell
+python -m pip install -r requirements-ml.txt
+python scripts/download_face_models.py
+python scripts/check_face_setup.py
+```
+
+The camera may be specified as an index (e.g. `0`), video path or image directory. A camera must be available for camera/people operation; no sample video is bundled. Face enrollment and zones are explained in [docs/PERSONNEL.md](docs/PERSONNEL.md).
+
+The serial mode (`--port COM3`) and HTTP mode (`--http-ingest --dashboard` with a separate device key) are **hardware-dependent interfaces**, not required for this demo. Follow [deployment notes](docs/DEPLOY.md); do not connect a production load. Console `--duration` controls runtime; the dashboard stays active until stopped. `--no-ml` disables the state/early-warning and live LSTM branch; do not include `--camera` in a strictly rule-only comparison because the camera branch is initialized separately.
+
+## Models and evaluation
+
+The system deliberately separates **active runtime components**, **optional device models** and **research-only experiments**.
+
+| Model / study | Artifact(s) and runtime role | Recorded result / limitation |
+|---|---|---|
+| RF hazard-state classifier + early-warning | [hazard_state.joblib](models/hazard_state.joblib), [early_warning.joblib](models/early_warning.joblib); loaded by [ai_runtime.py](src/ai_runtime.py) | Synthetic state test accuracy 98.49%, macro-F1 0.9173; early-window F1 0.7345; not field accuracy |
+| Fire CNN (MobileNetV2) | [fire_cnn_weights.npz](models/fire_cnn_weights.npz) + [metadata](models/fire_cnn_meta.json); optional camera inference | D-Fire held-out 3-class accuracy 84.11%, macro-F1 0.8420; fire-vs-rest F1 0.8810, recall 0.8919 (both below targets) |
+| UCI gas-array research | [gas evaluation](models/metrics/uci_gas_eval.json), [training study](models/metrics/gas_uci_training.json) | RF early-to-late batches macro-F1 0.4711; 128-feature gas array is not the single-channel MQ-2 runtime input |
+| NAB LSTM research release (v1.0.1-event-based) | [models/temperature_lstm/](models/temperature_lstm/), separate [research inference](src/research_temperature_lstm.py) | Accuracy 95.64%, anomaly F1 0.8711; research-only 5-minute model, not live 0.5-second inference |
+| Live temperature LSTM | [temp_anomaly.py](src/temp_anomaly.py) requires device-trained `models/temp_lstm.keras` and `models/temp_lstm_meta.json` | Not in clean checkout; live temperature rules remain active |
+
+Both the RF and HistGradientBoostingClassifier early model use 17 engineered features derived from a rolling 60-reading window (30 seconds). The early model predicts CRITICAL within a 10-second horizon and is debounced. A missing/incompatible state model is reported and rule scoring remains available.
+
+Fire CNN details: 224×224 inputs, none/smoke/fire classes; 14,939 train / 3,385 validation / 3,203 test images. Fire-versus-rest threshold 0.38; test precision 0.8704 and ROC-AUC 0.9737. The full `models/fire_cnn.keras` may exist locally but is **not tracked on main**. The checked-in NPZ + JSON can reconstruct the inference architecture independently; the loader also supports a compatible local Keras model. TensorFlow 2.18 runtime vs 2.21 training is recorded in the package.
+
+The research temperature LSTM uses 50 historical readings and MinMax-scaled absolute next-value prediction error (threshold 0.0506867678, not °C). Its final test contains 3,463 readings, 567 inside one complete held-out anomaly window: precision 0.8444, recall 0.8995, F1 0.8711 and ROC-AUC 0.9551. Saved and reproduced metrics match in the committed [reproduction report](models/temperature_lstm/reproduction_report.json). Threshold calibration overlaps training history; do not confuse this release with the earlier NAB baseline experiment or with valid 0.5-second sensor inference.
+
+### Reproduce / retrain intentionally
+
 ```powershell
 python -m ml.train_ml --runs 700 --seed 42
-python -m src.main --sim --scenario gas_leak --duration 70     # prints "[ai] ML models loaded"
-python -m src.main --sim --scenario gas_leak --no-ml           # rule-based baseline for comparison
+python scripts/get_datasets.py --links
+python -m src.research_temperature_lstm
 ```
-Writes `models/hazard_state.joblib`, `models/early_warning.joblib` and `models/metrics/ml_metrics.json`.
-If the model files are missing the system says so and runs rule-based only.
 
-**These models are trained on SYNTHETIC scenarios.** The metrics show the pipeline works and how robust it is to the
-effects modelled (humidity/temperature cross-sensitivity, benign spikes, noise). They are not field accuracy.
-Retrain on logged hardware data once the sensors arrive.
+The final command is a structural smoke test with synthetic example values and requires the optional ML dependencies. The saved research metrics can be reproduced using [scripts/verify_temperature_lstm.py](scripts/verify_temperature_lstm.py) after placing the NAB CSV at its documented path (currently a Downloads filename in the script). It is not a retraining command. Raw datasets are not bundled.
 
-### Real-data validation of the gas method (UCI)
-Download `batch1.dat ... batch10.dat` into `data/raw/gas/`, then `python -m ml.eval_uci_gas`. Reports random-split,
-next-batch (drift) and 1-5 -> 6-10 results. Quote the drift results, not just the random split.
+See [datasets, model training and artifacts](docs/DATASETS_AND_TRAINING.md), [CNN training notebook](notebooks/Fire_CNN_Training_Colab.ipynb), [CNN metrics](models/metrics/cnn_metrics.json), [synthetic ML metrics](models/metrics/ml_metrics.json) and [LSTM release notes](models/temperature_lstm/README.txt).
 
-## Evaluation suite (WBS 10: C1-C5)
+## Decision engine and response
+
+All numbers below are **software defaults** in [src/config.py](src/config.py), not calibrated deployment limits. Valid dashboard overrides can change some values.
+
+| Setting | Default |
+|---|---|
+| Sampling interval | 0.5 s |
+| WARNING / CRITICAL score | 0.40 / 0.70 |
+| Gas rule (raw ADC, not ppm) | 300–600 score ramp; 3 consecutive critical candidates before gas can independently trigger shutdown |
+| Temperature rule | 40–70 °C score ramp; temperature-rate score reaches 1 at 2 °C/s |
+| Flame | Valid signal 1 overrides to CRITICAL |
+| CNN corroborated override | Fire probability ≥ 0.80 plus corroborating independent sensor evidence |
+| Ensemble weights | CNN 0.50, RF 0.25, LSTM 0.25; renormalized across available outputs |
+| Corroboration floor / bonus | 0.30 / 0.15 |
+| Early-warning trend | 10 s history and 10 s forecast; two consecutive candidate cycles |
+| De-escalation / fault warning | 6 calm cycles / 6 consecutive faulty cycles |
+| Notification cooldown | 30 s normal, 15 s emergency |
+
+The engine combines a physical rule floor, capped AI evidence and an agreement bonus. CNN-only and ML-state-only evidence cannot independently reach CRITICAL. The ensemble score is capped below CRITICAL unless a physical rule independently reaches CRITICAL; the overall fusion can still escalate on combined eligible sensor evidence. A corroborated CNN fire-probability override is separate. The [decision-engine explanation](docs/ARCHITECTURE.md#decision-logic) describes the actual calculation, including guards and exceptions.
+
+| Condition | Software action |
+|---|---|
+| SAFE | Normal monitoring; clear buzzer when safe without early warning; do not automatically re-arm a latched relay |
+| Early warning / WARNING / persistent sensor fault | Alert/event logging and notification request, subject to deduplication/cooldown |
+| CRITICAL | Alert, buzzer ON, notification request and one latched relay shutdown command |
+| Person detected in flagged hazard zone while non-SAFE | Additional cooldown-limited emergency notification; occupancy itself does not change hazard level |
+| Authorized re-arm | Manual admin action, permitted only while current engine level is SAFE |
+
+Response labels and logs represent software state or commands; they are not a physical actuator acknowledgement.
+
+## Web dashboard and APIs
+
+The dashboard includes a live risk overview, sensor/history charts, alert acknowledgment, logs, validated settings, system health, camera stream, personnel enrollment/zone management and user administration.
+
+| Role | Access |
+|---|---|
+| Viewer | Monitor status, alerts, logs, read settings, camera and personnel pages |
+| Admin | Viewer operations plus alert acknowledgment, threshold edits, reset, user management, zone/personnel administration and notification tests |
+
+| Key endpoint | Purpose |
+|---|---|
+| `GET /api/status` | Live decision, current reading, AI status, software relay/buzzer and runner health |
+| `GET /api/history?n=120` | Recent sensor readings |
+| `GET /api/alerts?active=1` | Active alerts; omit filter for recent alerts |
+| `GET /api/people` | Personnel/camera status |
+| `GET /camera/stream` | MJPEG video (when enabled) |
+| `GET /healthz` | Runner health; HTTP 200 or 503 |
+| `POST /api/ingest` | Device readings authenticated with bearer key (enabled HTTP mode only) |
+
+Browser JSON endpoints use an authenticated session, while the health check is public locally and device ingestion uses its own key. [API and database reference](docs/API_AND_DATABASE.md) lists every implemented application route, methods, authentication, parameters, representative payloads and data schema. Dashboard screenshots are not included because no fresh browser/camera run has been captured; use an actual local demo rather than fabricated images.
+
+## Database and persistence
+
+Default database: `data/hazard.db` (automatically created); schema is defined in [src/storage.py](src/storage.py).
+
+| Table | Responsibility |
+|---|---|
+| `sensor_readings` | Each input cycle, validity faults, level and scores |
+| `hazard_events` | Level/early-warning transitions, reasons, intended actions |
+| `alerts` | Alert text, level and acknowledgment status |
+| `system_events` | Startup, shutdown, configuration/authentication, delivery diagnostics and errors |
+| `personnel` | Consenting person registration, designation, disable status |
+| `face_embeddings` | Numeric face templates (BLOB), application-managed person reference |
+| `personnel_events` | Tracking/identification and zone-related event log |
+| `users` | Unique usernames, password hashes, roles and disable status |
+
+```mermaid
+erDiagram
+    PERSONNEL ||--o{ FACE_EMBEDDINGS : "person_id (logical)"
+    PERSONNEL o|--o{ PERSONNEL_EVENTS : "optional person_id (logical)"
+```
+
+These are application-managed references, not declared SQLite foreign-key constraints. Sensor readings, hazard events, alerts and system events are separate timestamped logs, not relational joins. The [full schema and storage guide](docs/API_AND_DATABASE.md#database-schema) contains all columns, relationships, safe local inspection and backup guidance.
+
+## Notifications
+
+Local logging always exists; configured providers are optional. The asynchronous notifier supports Gmail SMTP, WhatsApp through Twilio, Telegram and webhook. WARNING/test messages route to admin recipients; CRITICAL/emergency route to admin and user recipients. Simulation commands above disable provider sending with `--no-notify`.
+
+| Mode | Example to copy | Local configuration |
+|---|---|---|
+| Gmail only | [notifications.gmail.example.json](data/notifications.gmail.example.json) | `data/notifications.gmail.json` |
+| WhatsApp only | [notifications.whatsapp.example.json](data/notifications.whatsapp.example.json) | `data/notifications.whatsapp.json` |
+| Both | [notifications.both.example.json](data/notifications.both.example.json) | `data/notifications.both.json` |
+| General channels | [notifications.example.json](data/notifications.example.json) | `data/notifications.json` |
+
 ```powershell
-python -m ml.train_ml                       # models must exist, otherwise only the rule-based system is evaluated
-python -m evaluation.run_all --quick        # smoke run, about 1 minute
-python -m evaluation.run_all                # full run; runtime is machine-dependent and may be lengthy -> evaluation/results/REPORT.md + results.json
+Copy-Item data/notifications.gmail.example.json data/notifications.gmail.json
+# Edit sender and consenting recipient addresses; set HAZARD_SMTP_USER and HAZARD_SMTP_PASS.
+python -c "from src.notifiers import load_notifiers; n,s=load_notifiers('data/notifications.gmail.json'); print(s)"
 ```
-It drives the REAL pipeline (not mocks) and reports each measure against a target, marking FAIL honestly.
-- **C1** state classification + critical-event detection; **C2** early-warning detection, lead time, false alarms;
-  **C3** latency (full cycle incl. disk DB, decision only, AI inference only); **C4** alarm/notification/shutdown
-  success and timing, false shutdowns; **C5** 1-hour accelerated soak (heap growth, DB growth), sensor-node scaling,
-  dashboard load with concurrent clients, fault-injection stress.
-- Read the "What this does and does not prove" section of the report before quoting numbers. In particular: C1/C2/C4
-  use synthetic scenarios whose labels share the rule engine's thresholds (circular for the rules), C4 counts relay
-  commands issued (not physical actuation), and C3/C5 timings are specific to the machine that ran them.
-- Re-run on real logged data after the hardware arrives and quote those results.
-- `pip install psutil` (optional) adds process memory (RSS) to the soak result.
 
-## Web dashboard (admin module)
+Use explicit `--notify-config data/notifications.gmail.json` (or WhatsApp/both filename) when intentionally enabling a channel. Read [step-by-step notification setup and troubleshooting](docs/NOTIFICATIONS.md) before sending a clearly labeled test. Never commit credentials or real recipient files. Provider acceptance, queue success or a software test does not establish delivery to a recipient or physical safety response.
+
+## Repository structure
+
+```text
+hazerd_system/
+├── src/                     Runtime Python application
+│   ├── dashboard/           Flask routes, templates, CSS and JavaScript
+│   ├── personnel/           Face recognition, tracking, zones and registry
+│   ├── main.py              CLI and component assembly
+│   ├── pipeline.py          HazardSystem orchestration
+│   ├── decision_engine.py   Scoring, fusion, prediction and action plan
+│   ├── storage.py           SQLite schema and persistence
+│   └── ...                  Sensor, AI, response and configuration modules
+├── arduino/                 Uno serial and ESP32 HTTP sketches
+├── data/                    Example configs, NAB labels; local logs/database
+├── ml/                      Training, features and research evaluation scripts
+├── models/                  Bundled RF, CNN NPZ, face and research LSTM artifacts
+├── notebooks/               Colab CNN training
+├── scripts/                 Setup, model downloads and verification utilities
+├── evaluation/              C1–C5 runner and measured reports
+├── tests/                   Unit/integration/regression tests
+├── docs/                    Technical documentation and release gates
+├── .github/workflows/ci.yml  Automated checks
+└── requirements*.txt        Core and optional dependency groups
+```
+
+The [source-file reference](docs/ARCHITECTURE.md#source-file-reference) maps individual Python, firmware, ML, script and test files to their responsibilities.
+
+## Testing and CI/CD
+
 ```powershell
-python -m src.users add admin --role admin        # first, create a user (no default account exists)
-python -m src.users add operator1 --role viewer
-python -m src.main --sim --scenario gas_leak --dashboard      # then open http://127.0.0.1:5000
+python -m compileall -q src ml tests
+python -m pytest -q
+python -m evaluation.run_all --quick
+python -m evaluation.run_all --seed 2026
 ```
-- **viewer**: sees status, charts, alerts, logs, settings. **admin**: also acknowledges alerts, edits thresholds, re-arms the machine.
-- Re-arming is refused unless the system is SAFE. Threshold edits are validated, applied live, saved to
-  `data/runtime_config.json` and written to the system log with the user's name.
-- Security: hashed passwords, CSRF token on every POST, login lockout (5 failures -> 60 s), strict CSP, no inline scripts,
-  HttpOnly cookies. It is plain HTTP and binds to this machine only; use a TLS reverse proxy or VPN before exposing it (`--host`).
-- Software fault response: if the monitoring loop fails 20 cycles in a row it issues a relay-shutdown command and the
-  dashboard shows a MONITORING STOPPED banner. `/healthz` returns 503 in that state. Physical relay operation and its
-  power-loss default state have not been tested; verify them on a supervised low-voltage bench before making a fail-safe claim.
-- Storage retention: the dashboard runner keeps the newest 14 days of sensor readings (`READINGS_KEEP_ROWS`), about 12 MB/day at 2 Hz.
-- Live camera, personnel recognition/tracking, zones, user management, notification channels and HTTP sensor input: see below and docs/.
 
-## Camera, people, notifications, users, HTTP sensors (docs/PERSONNEL.md, docs/DEPLOY.md)
-```powershell
-python scripts/download_face_models.py ; python scripts/check_face_setup.py
-scripts\run_dashboard.bat --sim --scenario gas_leak --camera 0 --people
-```
-- **Camera page:** live MJPEG video with `Name (Designation)` labels, tracked identities, zones, people table. Max 3 viewers.
-- **Personnel (admin):** add people with consent, enrol photos or capture from the camera, disable/delete (templates + events removed).
-- **Safety link:** a person inside a hazard zone while the system is WARNING/CRITICAL triggers an `[EMERGENCY]` notification naming them.
-- **Accuracy:** `python -m ml.eval_faces` measures YOUR false-accept rate and suggests the threshold. Face accuracy has NOT been measured on real faces yet.
-- **Notifications:** Telegram / e-mail (Gmail SMTP) / WhatsApp (Twilio) / webhook via `data/notifications.json` + environment variables; queued in a background thread. See [notification setup](docs/NOTIFICATIONS.md) for independent and combined configurations.
-- **Users page (admin):** create, disable, set passwords; cannot disable yourself or the last admin.
-- **HTTP sensors:** `--http-ingest` + `arduino/esp32_http/esp32_http.ino` (ESP32 sketch untested on a board).
+A full evaluation may take significant time. It writes `evaluation/results/REPORT.md` and `results.json` by default. Quick runs are smoke evidence, not full acceptance. The committed, dated [full report](evaluation/ci-results/REPORT.md) and [machine-readable results](evaluation/ci-results/results.json) are the **12 November 2026 local snapshot** (400 synthetic scenario runs per configuration, seed 2026). Results below are from that snapshot, not newly measured here.
 
-## Datasets and training scripts
-Every dataset, its download link, the folder it goes in, the training command and the result so far are in
-**docs/DATASETS_AND_TRAINING.md**. Quick start: `python scripts/get_datasets.py --all` (UCI gas, NAB, face models).
-D-Fire is trained on Colab with `notebooks/Fire_CNN_Training_Colab.ipynb`. The trained fire CNN is already in `models/`.
+| Criterion / target | Rule only | Rule + ML | Rule + ML verdict |
+|---|---:|---:|---|
+| C1 macro-F1 ≥ 0.90 | 0.9125 | 0.9161 | PASS |
+| C1 CRITICAL recall ≥ 0.95 | 0.9861 | 0.9861 | PASS |
+| C1 clean-run false CRITICAL ≤ 0.05 | 0.0147 | 0.0147 | PASS |
+| C2 early detection ≥ 0.90 | 0.8110 | 0.9764 | PASS |
+| C2 clean-run false alarms ≤ 0.10 | 0.0916 | 0.1612 | **FAIL** |
+| C3 full-cycle p99 ≤ 500 ms | 18.605 ms | 53.433 ms | PASS |
+| C4 command within 5 s ≥ 0.95 | 0.9921 | 0.9921 | PASS |
+| C4 clean-run false shutdown ≤ 0.05 | 0.0147 | 0.0147 | PASS overall |
 
-To use and validate the CNN on your laptop camera: **docs/WEBCAM_VALIDATION.md** (`python scripts/webcam_validate.py live`).
+C5 rule-plus-ML evaluation: accelerated one-hour soak projected Python heap growth 1.02 MB/day (target ≤ 10), zero soak errors, dashboard p95 91.479 ms under 10 simulated concurrent clients (target ≤ 250), zero HTTP errors and zero stress exceptions. These machine-specific indicators are not physical capacity or long-term production guarantees. C4 includes 4 false shutdown commands among 11 clean gas-leak runs even though the overall clean-run rate passed. C1/C2/C4 labels are synthetic and threshold-dependent; C4 counts software commands.
 
-## Deep-learning extras
-```powershell
-pip install -r requirements-ml.txt            # Runtime TensorFlow 2.18; CNN training metadata records TensorFlow 2.21
-python -m ml.train_temp_lstm --download-nab   # then run the NAB command printed in ml/train_temp_lstm.py
-python -m ml.prepare_fire_dataset --root data/raw/fire --out data/fire_manifest.csv
-python -m ml.train_cnn --manifest data/fire_manifest.csv      # use Colab: docs/COLAB.md
-python -m src.main --sim --scenario fire --camera demo_video.mp4
-```
-**Temperature LSTM, NAB result (real data, test split = 2 labeled anomalies):** the LSTM detected 2/2 windows with
-about 0.34 false-alarm segments/day, but a trivial "previous value" baseline gave identical event counts and a
-rolling z-score baseline had slightly fewer false alarms. The LSTM shows no measurable advantage here, so the
-runtime temperature path is the rule-based score (level + rate of rise) plus the ML hazard-state model. The LSTM
-is only enabled at runtime if retrained on this device's own logs, and only if it beats the baselines there.
+### Verified CI history
 
-## Architecture
-`reader (serial | simulator)` -> `DecisionEngine` (rule scores + optional AI `Signals`, fusion, hysteresis, forecaster)
--> `ResponseManager` (buzzer, notify, relay) -> `Storage`. Wired together in `src/pipeline.py`.
+- [13 Dec 2026, workflow run 49145145422](https://github.com/cloudforge-creator/hazerd_system/actions/runs/49145145422) on `1a2968b`: **118 passed, 3 skipped** (core CI Python log); Uno firmware compilation passed; deterministic ML training and **full** C1–C5 execution passed as CI jobs, and the report artifact was uploaded. A successful execution does not mean all threshold criteria passed. December numerical metrics are not asserted without examining the report artifact.
+- Historical local run (13 Nov 2026): 170 tests reported passed in the project environment, not a new measurement or the hosted core-environment count. Earlier [PR CI run 43183400240](https://github.com/cloudforge-creator/hazerd_system/actions/runs/43183400240) ran quick evaluation only.
+- [Software CI workflow](.github/workflows/ci.yml): on main pushes, pull requests and manual dispatch; core Python compile/test, Arduino Uno AVR compile, deterministic ML training; PR quick evaluation, push/manual full evaluation; artifacts uploaded. ESP32 board behavior, optional camera/model runtime, provider delivery and physical relay behavior are separate validation work.
 
-## Design rules
-- Sensor faults are explicit faults, never silent zeros. Hardware mode never falls back to simulation.
-- Rule-based scores are a safety floor: AI can raise a score, never lower it.
-- Any source can escalate, none can silence another. Escalation is immediate; de-escalation needs calm cycles.
-- Intended relay wiring convention: energized = machine powered; software shutdown is LATCHED until a manual reset while SAFE. Verify the actual relay polarity and power-loss state on the physical board before connecting any load.
-- All thresholds live in `src/config.py` and must be recalibrated on real hardware.
+## Security and reliability
 
+- Password hashing, no default account, viewer/admin role checks, CSRF validation for browser POSTs, login lockout (5 failures / 60 s), HttpOnly/SameSite cookies and security headers.
+- Default dashboard bind is localhost over plain HTTP. Nonlocal exposure requires appropriate authentication, TLS/reverse-proxy/VPN configuration and review. Do not expose a prototype directly to the Internet.
+- Invalid, non-finite, missing and out-of-range sensor data becomes explicit faults; serial mode never silently switches to simulation. Valid remaining fields can still contribute evidence.
+- Guarded model fusion, debounced gas threshold, hysteresis, latched shutdown and authorized re-arm are software behaviors, not proof of field safety.
+- Serial host sends HEARTBEAT on valid readings; Uno source has a 2.5-second watchdog and off-at-boot logic. CI only established source compilation, not actual electrical behavior. ESP32 source handles failed HTTP/wireless connections; board tests are pending.
+- Dashboard runner attempts a shutdown command after 20 consecutive monitoring exceptions and logs send failure separately. `/healthz` can return 503. Relay acknowledgment and actual physical state are unverified.
+- SQLite operations are locked across threads; dashboard runner retains the newest 2,419,200-reading window (about 14 days at 2 Hz). Alerts and other logs remain; CSV retention is separate.
+- Notifications are bounded, asynchronous, retried and drained on normal shutdown where possible. Drops, duplicates, partial provider failures and shutdown timeouts remain possible.
+- Face templates are sensitive biometric data. Obtain consent; store only what is required and protect database, backups, footage and recipient data. No liveness or production occupancy guarantee.
+- Secrets belong in environment variables or protected local files. Review [.gitignore](.gitignore) before committing, especially custom zones, face photos, backups and other local files not necessarily ignored.
 
-## Latest software verification snapshot (13 November 2026)
+## Known limitations and future work
 
-- Delivery scope is software and simulator verification. This is an academic prototype, not certified industrial safety equipment.
-- Local verification on 2026-11-13: 170 Python tests passed and the full local C1-C5 evaluation completed. The exact evaluation artifacts are committed in `evaluation/ci-results/REPORT.md` and `evaluation/ci-results/results.json` (generated 2026-11-12 23:44:54, seed 2026). GitHub Actions run `43183400240` on commit `c2bb0f9` passed Python tests, Arduino Uno source compilation, deterministic ML baseline training, PR smoke evaluation, and artifact upload. The full C1-C5 evaluation was intentionally skipped for that pull-request event; it runs on `push` to `main` or manual `workflow_dispatch` (90-minute job timeout).
-- Latest local C1-C5 rule-plus-ML results: C1 macro-F1 0.9161 and CRITICAL recall 0.9861 (both pass); C2 early-warning detection 0.9764 (passes) but false-alarm run rate 0.1612 (44/273 clean runs; fails the <=0.10 target); C4 gas-leak clean false-shutdown commands occurred in 4/11 clean runs; C3 full-cycle p99 latency 53.433 ms; C5 projected Python heap growth 1.02 MB/day.
-- Rule-only C2 comparison: early-warning detection 0.811 (fails the >=0.90 target), while false-alarm run rate 0.0916 (passes the <=0.10 target). Neither configuration meets both C2 acceptance targets simultaneously.
-- The fire CNN test F1 is 0.881 and recall is 0.892, below the project targets of 0.90 and 0.92. CNN-only evidence remains guarded and is not camera-specific field validation.
-- C1/C2/C4 use synthetic held-out scenarios. C4 records software relay commands, not confirmed physical actuation. Face-recognition false-accept performance has not been measured on real users.
-- See [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md) for acceptance gates, known limitations, and the distinction between local and CI evidence.
+- C2 acceptance is blocked: rule-only misses early-detection target; rule-plus-ML misses false-alarm target.
+- CNN fire metrics are below project targets (F1 ≥ 0.90, recall ≥ 0.92); representative camera validation is pending.
+- UCI drift results do not prove MQ-2 deployment accuracy; collect calibrated and representative data before training a deployable gas model.
+- NAB LSTM uses five-minute telemetry, not 0.5-second sensor readings; a separate device-trained, baseline-validated model is needed for live enablement.
+- Small synthetic clean gas-leak subset contains false shutdowns; investigate before declaring readiness.
+- Physical sensor calibration, power-loss/relay behavior, ESP32, firmware acknowledgment, real notification delivery and personnel recognition accuracy remain unverified.
+- Improve provider-specific delivery observability, runtime recovery, dependency reproducibility and privacy hardening; evaluate them with appropriate tests.
+- Field qualification, validated safe operating procedures and a versioned release are future work, not part of the current software verification.
+
+See the [release readiness checklist](docs/RELEASE_READINESS.md) for detail.
+
+## Documentation and references
+
+| Guide | Contents |
+|---|---|
+| [Architecture](docs/ARCHITECTURE.md) | Flow, component responsibilities, scoring and source-file map |
+| [API and database](docs/API_AND_DATABASE.md) | All routes, request/response contract, SQLite schema and retention |
+| [Deployment](docs/DEPLOY.md) | Modes, local setup, access and backups |
+| [Notifications](docs/NOTIFICATIONS.md) | Gmail, WhatsApp, both channels and independent tests |
+| [Datasets and training](docs/DATASETS_AND_TRAINING.md) | Sources, artifacts, metrics and reproduction commands |
+| [Personnel](docs/PERSONNEL.md) | Camera, enrollment, privacy, zones and accuracy |
+| [Webcam validation](docs/WEBCAM_VALIDATION.md) | Camera-specific evaluation plan |
+| [Release readiness](docs/RELEASE_READINESS.md) | Evidence, acceptance gates and limitations |
+| [Hardware planning](docs/HARDWARE.md) | Future low-voltage supervised prototype planning, not proof of implementation |
+
+Dataset references: [UCI Gas Sensor Array Drift](https://archive.ics.uci.edu/dataset/224/gas+sensor+array+drift+dataset), [Numenta Anomaly Benchmark (NAB)](https://github.com/numenta/NAB), [D-Fire Dataset](https://github.com/gaiasd/DFireDataset), [OpenCV Zoo](https://github.com/opencv/opencv_zoo). Dataset and pretrained model licenses/terms apply independently. No reuse license is asserted for this repository without the maintainers' approval.
+
+## Project team
+
+**Predictive AI Hazard Detection and Prevention System**
+
+- Muhammad Ahad
+- Muhammad Wajdan
+- Muqaddar Hayat
+
+**Supervisor:** Hamid Nawaz Sial  
+**Program:** BS Software Engineering, NUML Faisalabad Campus
+
+This README documents the software-only project; it does not certify that outstanding acceptance or physical validation requirements have been met.

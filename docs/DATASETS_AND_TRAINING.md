@@ -1,4 +1,8 @@
-# Datasets, download links and training scripts
+# Datasets, model artifacts, evaluation and training
+
+[Back to README](../README.md) · [Architecture](ARCHITECTURE.md) · [Release readiness](RELEASE_READINESS.md)
+
+Artifact inventory refers to the tracked main branch, not a developer's larger local folder.
 
 Raw data stays out of Git. All commands run from the project folder in PowerShell with the virtual environment active.
 **Check each dataset's licence** and note the version, class counts and seed in your report.
@@ -6,10 +10,11 @@ Raw data stays out of Git. All commands run from the project folder in PowerShel
 ## What is already trained and included in this package
 | Item | Where | Result |
 |---|---|---|
-| Fire CNN (MobileNetV2), trained on D-Fire on Colab | `models/fire_cnn.keras`, `models/fire_cnn_meta.json`, `models/fire_cnn_weights.npz`, `models/metrics/cnn_metrics.json` | 3-class test accuracy 84.1%, fire-vs-rest F1 0.881, recall 0.892, ROC AUC 0.974 (targets F1 0.90, recall 0.92: **not met**) |
+| Fire CNN (MobileNetV2), trained on D-Fire on Colab | `models/fire_cnn_meta.json`, `models/fire_cnn_weights.npz`, `models/metrics/cnn_metrics.json`; full `models/fire_cnn.keras` is optional/local, not in main | 3-class test accuracy 84.1%, fire-vs-rest F1 0.881, recall 0.892, ROC AUC 0.974 (targets F1 0.90, recall 0.92: **not met**) |
+| NAB LSTM v1.0.1-event-based (research-only) | `models/temperature_lstm/` including original/compatibility Keras files, scaler, metadata, evaluation and reproduction report | Accuracy 95.64%, F1 0.8711 on held-out readings; not live inference |
 | Metrics of the other studies (reference only) | `models/metrics/*.json`, `evaluation/results/` | see below; raw datasets and retrainable model files are not all bundled |
 
-The ML hazard-state / early-warning models (`models/hazard_state.joblib`, `models/early_warning.joblib`) **are included in this repository**. They are scikit-learn/joblib artifacts and should be loaded with a compatible dependency environment; recreate them with `python -m ml.train_ml --runs 700 --seed 42` only when you intentionally want to regenerate the artifacts. Raw UCI, NAB, D-Fire and face datasets are not bundled. The package includes the fire CNN artifact and its reported metrics, not the original training images.
+The ML hazard-state / early-warning models (`models/hazard_state.joblib`, `models/early_warning.joblib`) **are included in this repository**. They are scikit-learn/joblib artifacts and should be loaded with a compatible dependency environment; recreate them with `python -m ml.train_ml --runs 700 --seed 42` only when you intentionally want to regenerate the artifacts. Raw UCI, NAB, D-Fire and face datasets are not bundled. The checked-in CNN NPZ weights and metadata reconstruct the inference model; the original Keras artifact and training images are not tracked. The synthetic early-warning model is HistGradientBoostingClassifier, and the hazard-state model is RandomForestClassifier.
 
 ## One command for the downloadable datasets
 ```powershell
@@ -33,21 +38,27 @@ UCI is fetched from the UCI repository; if that fails the script falls back to t
 - **Result so far:** random split 99.5%, next batch 80.9%, batches 1-5 to 6-10 52.2% (sensor drift). Selected model SVM (RBF, C=30); on the final batches 8-10 pooled accuracy 74.3% against 66.1% for the Random Forest baseline.
 - **Caveat:** the runtime has a single MQ-2 channel, not the 128-feature array; this validates the method only.
 
-## 2. Temperature: NAB machine temperature
-- **What:** 22,695 points at 5-minute intervals with 4 labelled anomaly windows (test split holds 2).
+## 2. Temperature: NAB machine temperature (two distinct studies)
+- **What:** 22,695 original points at 5-minute intervals with 4 labelled anomaly windows (the original study's test split holds 2; the later research release groups duplicates and uses a different final split).
 - **Link:** https://github.com/numenta/NAB  (`data/realKnownCause/machine_temperature_system_failure.csv`, `labels/combined_windows.json`)
 - **Commands:**
   ```powershell
   python -m ml.train_temp_lstm --download-nab               # downloads NAB to data/raw/temperature/
   python -m ml.train_temp_lstm --csv data/raw/temperature/machine_temperature_system_failure.csv --windows data/raw/temperature/combined_windows.json --window-key realKnownCause/machine_temperature_system_failure.csv --seed 42
   ```
-- **Outputs when rerun:** `models/temp_lstm.keras`, `models/temp_lstm_meta.json`, `models/metrics/temp_lstm_NAB.json`. The ZIP contains the reported metrics JSON, not the raw NAB data or the fitted LSTM artifact.
+- **Outputs when rerun:** `models/temp_lstm.keras`, `models/temp_lstm_meta.json`, `models/metrics/temp_lstm_NAB.json`. The original training path's root-level fitted `temp_lstm.keras` is not tracked. The separate v1.0.1 research-release models under `models/temperature_lstm/` **are** tracked; raw NAB CSV is not bundled.
 - **Time:** about 5 to 15 minutes (CPU).
 - **Result so far:** LSTM detects 2 of 2 windows with 0.338 false alarms per day; the persistence baseline gives the same event counts and a rolling z-score has fewer false alarms. **No advantage, so the LSTM is not used at runtime.**
 - **Later:** retrain on your own device logs (`--source device`) and enable only if it beats the baselines.
 
+### Released research model v1.0.1-event-based (separate from the original study)
+
+The checked-in [research release](../models/temperature_lstm/README.txt) uses 5-minute readings, lookback 50 and frozen MinMax-scaled prediction-error threshold 0.0506867678. Its 3,463 held-out readings include 567 readings in one complete labeled anomaly window; the committed [reproduction report](../models/temperature_lstm/reproduction_report.json) matches the saved metrics: accuracy 0.9564, precision 0.8444, recall 0.8995, F1 0.8711 and ROC-AUC 0.9551 (confusion matrix [[2802,94],[57,510]]). Threshold calibration overlaps training history, so it is not an independent validation set. Do not compare this directly to the earlier point/window experiment or report it as field accuracy.
+
+With optional dependencies installed, `python -m src.research_temperature_lstm` runs a structural smoke test. To reproduce the saved evaluation, obtain the original NAB CSV and use `scripts/verify_temperature_lstm.py`; the script currently expects `Downloads/machine_temperature_system_failure (1).csv` under your home directory. Put the original CSV at that filename or adjust `CSV_PATH` locally, then run `python scripts/verify_temperature_lstm.py`. The script rewrites the report after reproduction. The compatibility Keras copy and scaler are bundled; the scaler version difference is documented in the release README. This model is not loaded by the live 0.5-second sensor pipeline. The separate live `TempAnomaly` adapter requires device-trained root-level artifacts.
+
 ## 3. Fire: D-Fire (already trained once; links to repeat or improve)
-- **What:** 21,000+ images, YOLO labels, class ids 0 = smoke, 1 = fire. Authors: GAIA, https://github.com/gaiasd/DFireDataset
+- **What:** 21,527 images in the recorded split (14,939 train, 3,385 validation, 3,203 test), YOLO labels, class ids 0 = smoke, 1 = fire. Authors: GAIA, https://github.com/gaiasd/DFireDataset
 - **Links (from the authors' page):**
   - Images and labels (OneDrive): https://1drv.ms/u/c/c0bd25b6b048b01d/EbLgD7bES4FDvUN37Grxn8QBF5gIBBc7YV2qklF08GCiBw
   - Train / validation / test sets (OneDrive): https://1drv.ms/f/c/c0bd25b6b048b01d/Ema8FFze8mFIlM1Hn81BUUgBE3vnnmK4SQxybS-nHRt2pA?e=6rk0aN
@@ -65,7 +76,7 @@ UCI is fetched from the UCI repository; if that fails the script falls back to t
   python -m ml.eval_cnn_operating_points --manifest data/fire_manifest.csv
   python -m ml.eval_cnn_operating_points --manifest data/fire_manifest.csv --webcam-neg data/webcam/negatives --webcam-pos data/webcam/fire
   ```
-- **Included outputs:** `models/fire_cnn.keras`, `models/fire_cnn_weights.npz`, `models/fire_cnn_meta.json`, `models/metrics/cnn_metrics.json`. `cnn_operating_points.json` is generated only after running the evaluation script; it is not included in this ZIP.
+- **Included outputs:** `models/fire_cnn_weights.npz`, `models/fire_cnn_meta.json`, `models/metrics/cnn_metrics.json`. `models/fire_cnn.keras` is generated locally during training and not tracked on main. The NPZ is independently loadable with the inference architecture. `cnn_operating_points.json` is generated only after running the evaluation script; it is not included in this ZIP.
 - **Ideas to improve (judge on validation only):** 10 to 15 fine-tuning epochs, 288 or 320 px input, label smoothing, a few hundred labelled frames from your own camera, temperature scaling for calibration.
 
 ## 4. Faces: models and your own photos
@@ -85,7 +96,7 @@ UCI is fetched from the UCI repository; if that fails the script falls back to t
   python -m ml.train_ml --runs 700 --seed 42        # synthetic bootstrap; replace with real logs as they accumulate
   python -m ml.train_temp_lstm --source device ...   # see the header of ml/train_temp_lstm.py
   ```
-- Add 1 to 2 hours of normal webcam footage (consecutive frames, no fire) and a few minutes with a supervised small flame for the fire-CNN false-alarm test above.
+- Collect consented normal webcam footage and appropriate recorded positive footage for camera-specific software evaluation. Any physical fire/gas validation requires a qualified, controlled facility and is outside this software baseline. Do not create a hazard for the demo.
 
 ## Suggested order
 1. `python -m ml.train_ml --runs 700 --seed 42` (needed for the ML signals)

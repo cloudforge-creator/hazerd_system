@@ -1,14 +1,18 @@
-﻿# Software release readiness
+# Software release readiness
 
-Last reviewed: 2026-11-13
+Last documentation review: 2026-12-18 · Evidence dates are identified below.
 
 ## Scope and release status
 
 This checklist covers repository software only. It does not certify a physical installation, sensor calibration, relay behavior, or industrial safety performance.
 
-The reliability changes have been merged into `main`. The current verified commit before this documentation update is `c272b5e` (13 November 2026). The software includes a conservative guard against ML-state-only CRITICAL shutdowns, event-level validation for early-warning threshold selection, and an Arduino Uno firmware compile check in CI.
+The reliability changes have been merged into `main`. The current source/CI baseline before the documentation refresh is `1a2968b` (13 December 2026). The software includes a conservative guard against ML-state-only CRITICAL shutdowns, event-level validation for early-warning threshold selection, and an Arduino Uno firmware compile check in CI.
 
-**Status: not yet release-ready.** On 2026-11-13, the local Python regression suite passed (170/170), and the full local C1-C5 evaluation completed on `main`. The evaluation artifacts are committed as `evaluation/ci-results/REPORT.md` and `evaluation/ci-results/results.json` (evaluation generated 2026-11-12 23:44:54, seed 2026). GitHub Actions run `43183400240` on commit `c2bb0f9` passed Python tests, Arduino Uno firmware source compilation, deterministic ML baseline training, PR smoke evaluation, and artifact upload. Full C1-C5 evaluation was intentionally skipped for that pull-request event; it runs on pushes to `main` or manual `workflow_dispatch` with a 90-minute timeout. The current local C2 rule-plus-ML false-alarm rate is 0.1612, above the <= 0.10 target, so release acceptance remains blocked.
+**Status: not yet release-ready.** The committed November result still identifies acceptance gaps. Historically, on 2026-11-13, the local Python regression suite passed (170/170), and the full local C1-C5 evaluation completed on `main`. The evaluation artifacts are committed as `evaluation/ci-results/REPORT.md` and `evaluation/ci-results/results.json` (evaluation generated 2026-11-12 23:44:54, seed 2026). GitHub Actions run `43183400240` on commit `c2bb0f9` passed Python tests, Arduino Uno firmware source compilation, deterministic ML baseline training, PR smoke evaluation, and artifact upload. Full C1-C5 evaluation was intentionally skipped for that pull-request event; it runs on pushes to `main` or manual `workflow_dispatch` with a 90-minute timeout. In that committed November evaluation, the rule-plus-ML C2 false-alarm rate is 0.1612, above the <= 0.10 target, so release acceptance remains blocked.
+
+## Newer hosted verification (13 December 2026)
+
+[Software CI run 49145145422](https://github.com/cloudforge-creator/hazerd_system/actions/runs/49145145422) for commit `1a2968b` completed successfully. Job logs report **118 passed, 3 skipped** for Python tests in the core hosted environment. Arduino Uno firmware compilation, deterministic synthetic training, **full C1–C5 execution** and report upload also succeeded; the PR smoke step was skipped on this push as designed. This is a different environment from the November local 170-test record. The uploaded report is separate from the committed November artifact; its numeric results are not reproduced here, and successful CI execution does not establish that each acceptance target is satisfied. Live hardware, optional camera accuracy and real notification delivery remain outside this evidence.
 
 ## Reliability changes merged into main
 
@@ -22,7 +26,7 @@ The reliability changes have been merged into `main`. The current verified commi
 
 ## Existing evidence and outstanding gaps
 
-The following are the results from the current verification cycle, generated 2026-11-12. C1/C2/C4 are synthetic scenario results, not field validation. The evaluation is software-only and is not evidence of real-world hazard accuracy.
+The following are the committed local results generated 2026-11-12, not the December CI artifact. C1/C2/C4 are synthetic scenario results, not field validation. The evaluation is software-only and is not evidence of real-world hazard accuracy.
 
 | Area | Latest verified result (evaluation generated 2026-11-12) | Remaining acceptance work |
 |---|---:|---|
@@ -34,7 +38,8 @@ The following are the results from the current verification cycle, generated 202
 | C4 gas-leak clean false shutdowns | 4/11 | Review false-shutdown behavior; physical relay actuation remains unvalidated |
 | CNN fire precision / recall / F1 | 0.8704 / 0.8919 / 0.8810 | Below recall >= 0.92 and F1 >= 0.90 targets |
 | Gas UCI cross-batch macro-F1 | 0.4711 (batches 6-10) | Improve drift robustness; UCI 128-feature array is not the runtime single-channel MQ-2 |
-| Temperature LSTM point F1 / recall | 0.0219 / 0.0115 | Research result only; no demonstrated advantage over persistence / rolling-z baselines |
+| Earlier temperature LSTM point F1 / recall | 0.0219 / 0.0115 | Earlier NAB baseline study; not comparable to the later research-release test; no demonstrated baseline advantage |
+| NAB LSTM research release v1.0.1-event-based | Accuracy 0.9564, anomaly F1 0.8711, recall 0.8995, ROC-AUC 0.9551 | One complete held-out anomaly event, threshold calibration overlaps training history; 5-minute sampling, not live inference |
 | C3 p99 full-cycle latency, rule + ML | 53.433 ms | Passes 500 ms synthetic budget; machine-specific |
 | C5 projected Python heap growth | 1.02 MB/day | Passes 10 MB/day synthetic budget; tracemalloc excludes SQLite C allocations |
 
@@ -44,7 +49,7 @@ The following are the results from the current verification cycle, generated 202
 - CNN weight: 0.50; Random Forest weight: 0.25; temperature LSTM weight: 0.25.
 - Weights apply to available model outputs and are renormalized if a model is disabled or unavailable.
 - These outputs are not independent physical safety channels; the ensemble cannot independently trigger CRITICAL shutdown.
-- The temperature LSTM remains disabled unless trained on this device at the configured sampling interval.
+- The device-runtime LSTM requires root-level device model and metadata at the configured sampling interval; neither is tracked in the clean checkout. The separate NAB research release is not wired into the live pipeline.
 
 ### Early-warning model
 - Train/validation/test runs remain separated by scenario run.
@@ -64,22 +69,23 @@ The following are the results from the current verification cycle, generated 202
 
 ### Temperature LSTM
 - Keep it out of the active runtime path unless it beats simple baselines on device data at the intended sampling interval.
-- NAB uses five-minute samples and has very few labeled test anomaly windows; it does not validate a 0.5-second sensor stream.
+- The original NAB experiment and released v1.0.1-event-based model use different test definitions. The latter has 3,463 held-out readings (567 anomaly readings within one complete event) and matches its committed [reproduction report](../models/temperature_lstm/reproduction_report.json). Threshold calibration overlaps training history. Neither establishes a deployment advantage or validates a 0.5-second sensor stream.
 
 ## Software verification checklist
 
 - [x] PR #1 reviewed and merged; reliability changes are now on `main`.
-- [x] Python test suite passes locally (170 passed) and in GitHub Actions run `43183400240`.
+- [x] Historical local 170-test pass recorded (13 Nov); newer hosted core run `49145145422` recorded 118 passed and 3 skipped (13 Dec).
 - [x] Arduino Uno firmware source compilation passes in GitHub Actions run `43183400240` (compile-only; no board upload or electrical validation).
 - [x] GitHub Actions pull-request smoke evaluation and artifact upload pass (run `43183400240`).
-- [ ] Full C1-C5 evaluation in hosted GitHub Actions; intentionally not run on pull requests, available through manual workflow dispatch or push to `main`.
+- [x] Full C1–C5 evaluator executed successfully in hosted run `49145145422` and uploaded a report; review the actual artifact before asserting numeric target compliance.
 - [x] Full C1-C5 evaluation rerun after the decision-engine change; current verified result is complete and software-only.
 - [ ] C2 detection >= 0.90 AND false-alarm run rate <= 0.10 on held-out runs (rule + ML detection passes at 0.9764; false-alarm rate is 0.1612, or 44/273 clean runs, so C2 acceptance is not achieved).
 - [ ] C4 gas-leak false shutdown behavior reviewed and accepted on a sufficiently representative clean set. Current software evaluation records false-shutdown commands in 4 of 11 clean runs in the gas-leak scenario; physical relay actuation remains unvalidated.
 - [ ] CNN candidate meets its test targets, or remains explicitly below target and guarded.
 - [ ] Gas model drift limitation remains explicit; runtime MQ-2 model validated separately.
 - [ ] C3/C5 measured again on the documented release machine.
-- [ ] API, deployment, security, model, and known-limitations documentation reviewed.
+- [x] API, architecture, database, deployment, model and known-limitations documentation refreshed against current source; further runtime/field validation remains required.
+- [ ] Real external notification delivery, provider-specific observability and partial failure behavior validated; independent Gmail/WhatsApp configurations have been added, not verified for a real account.
 - [ ] Release notes and version tag prepared.
 
 ## Hardware-dependent work intentionally excluded
