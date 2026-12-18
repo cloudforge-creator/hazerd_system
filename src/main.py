@@ -71,7 +71,7 @@ def run_dashboard(args, system, reader, ai_lines, parts) -> None:
     from src.runner import LiveState, Runner
     from src.users import UserStore
 
-    for msg in runtime_config.load_overrides("data/runtime_config.json", system.responder):
+    for msg in runtime_config.load_overrides(args.runtime_config, system.responder):
         print("[config]", msg)
     users = UserStore(system.storage)
     if not users.list():
@@ -80,7 +80,8 @@ def run_dashboard(args, system, reader, ai_lines, parts) -> None:
     live = LiveState(mode=mode, ai=ai_lines)
     runner = Runner(system, live, config.CYCLE_SECONDS, pace=args.sim,
                     on_step=lambda r, d, ex: append_row(args.log, r))
-    app = create_app(system, live, users, load_secret_key(), runner=runner, hub=parts.hub, monitor=parts.monitor,
+    app = create_app(system, live, users, load_secret_key(args.secret_key_path), runner=runner,
+                     runtime_config_path=args.runtime_config, secure_cookie=args.secure_cookie, hub=parts.hub, monitor=parts.monitor,
                      people=parts.people, face_engine=parts.face_engine, zones=parts.zones, notifier=parts.notifier,
                      notify_notes=parts.notify_notes, ingest=parts.ingest, device_key=parts.device_key)
     if parts.monitor is not None:
@@ -100,7 +101,7 @@ def run_dashboard(args, system, reader, ai_lines, parts) -> None:
             cleanup(parts)
 
 
-def main() -> None:
+def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sim", action="store_true", help="use the simulator")
     ap.add_argument("--scenario", default="normal", choices=SCENARIOS)
@@ -119,7 +120,10 @@ def main() -> None:
     ap.add_argument("--dashboard", action="store_true", help="run the web dashboard (needs users: python -m src.users add)")
     ap.add_argument("--host", default="127.0.0.1", help="dashboard bind address (default: this machine only)")
     ap.add_argument("--web-port", type=int, default=5000)
-    args = ap.parse_args()
+    ap.add_argument("--runtime-config", default="data/runtime_config.json")
+    ap.add_argument("--secret-key-path", default="data/secret_key", help="default generated session key path")
+    ap.add_argument("--secure-cookie", action="store_true", help="send session cookies over HTTPS only")
+    args = ap.parse_args(argv)
 
     parts = SimpleNamespace(hub=None, monitor=None, people=None, face_engine=None, zones=None, notifier=None,
                             notify_notes=[], ingest=None, device_key=None)

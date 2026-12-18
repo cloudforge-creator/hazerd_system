@@ -208,7 +208,10 @@ The UCI 128-feature gas-array experiments are research and are not the live RF s
 | [decision_engine.py](../src/decision_engine.py) | Sensor rules, fusion, guards, states, hysteresis, prediction, action plan |
 | [response.py](../src/response.py) | Shutdown-first command prioritization, pending/accepted latch, optional channel isolation and cooldowns |
 | [notifiers.py](../src/notifiers.py) | SMTP/Telegram/Twilio/webhook construction, router and asynchronous queue |
-| [storage.py](../src/storage.py) | SQLite schema, thread-safe SQL helpers, readings, alerts and logs |
+| [migrations.py](../src/migrations.py) | Versioned transactional SQLite schemas |
+| [db_admin.py](../src/db_admin.py) | Verified online snapshot and no-overwrite restore |
+| [deployment.py](../src/deployment.py) | Validated packaged simulation entry point |
+| [storage.py](../src/storage.py) | SQLite persistence, thread-safe SQL helpers, readings, alerts and logs |
 | [pipeline.py](../src/pipeline.py) | End-to-end per-cycle orchestration |
 | [runner.py](../src/runner.py) | Background loop, LiveState, retention, exception limit and shutdown attempt |
 | [camera_hub.py](../src/camera_hub.py) | Shared capture and JPEG/stream management |
@@ -295,3 +298,7 @@ Package `__init__.py` files and test helpers support module organization; they a
 ### Software fault recovery (Phase 4)
 
 Real sensor adapters start disarmed. The pipeline latches shutdown on an invalid/expired sample or processing exception independently of hazard-level hysteresis. A fresh SAFE completed cycle is required for explicit admin re-arm; the cycle lock serializes the reset with monitoring. The HTTP adapter coalesces relay commands and retains shutdown requests, while serial heartbeat is issued only after completed valid cycles while enabled. The health observer reports stalls but is not an independent actuator. See [Phase 4 learning and limitations](PHASE4_SAFETY_LEARNING.md).
+
+### Packaged prototype deployment (Phase 6)
+
+The installable Python distribution is wrapped in a non-root simulation-only container. Compose confines the published port to host loopback and persists mutable state on a named volume. Fresh completed valid monitoring and current-schema DB readiness are required for the operational readiness probe; a ready instance can still display CRITICAL. The migration runs transactionally at startup and the backup/restore CLI never replaces existing files. See the [deployment topology and release lifecycle](PHASE6_DEPLOYMENT_LEARNING.md).

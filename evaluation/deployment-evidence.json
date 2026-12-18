@@ -1,0 +1,61 @@
+{
+  "evidence_date": "2026-12-18",
+  "phase": 6,
+  "application_version": "0.6.0",
+  "scope": "local software-only rule/simulator deployment; no field performance claims",
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Linux amd64",
+    "docker_available_locally": false
+  },
+  "focused": {
+    "selection": "tests/test_deployment.py tests/test_api_v1.py tests/test_security_regressions.py",
+    "passed": 79,
+    "failed": 0,
+    "skipped": 0,
+    "note": "These cases overlap the core tier and must not be added to its count."
+  },
+  "core": {
+    "selection": "not slow and not deep_learning and not browser",
+    "passed": 375,
+    "failed": 0,
+    "skipped": 0,
+    "deselected": 14,
+    "statement_branch_coverage_percent": 81.22,
+    "coverage_floor_percent": 75,
+    "junit_quality_gate": "passed",
+    "note": "Seven slow training/evaluation, five deep-learning and two browser tests were deselected. One dependency deprecation warning."
+  },
+  "package": {
+    "wheel": "hazard_prevention_prototype-0.6.0-py3-none-any.whl",
+    "hash_locked_runtime_dependencies_installed_in_fresh_venv": 24,
+    "pip_check": "passed",
+    "installed_module_loaded_from_site_packages_outside_source_tree": true,
+    "localhost_readiness_authenticated_status": "passed twice",
+    "online_backup_and_digest_checked_restore": "passed",
+    "restored_user_and_sensor_reading_records": "passed",
+    "graceful_sigterm_exits": 2,
+    "restart_persisted_account": "passed"
+  },
+  "replay": {
+    "reference": "evaluation/replay-reference.json",
+    "all_input_and_output_digests_match": true,
+    "cases": 8,
+    "frames_per_pass": 1440,
+    "passes": 2
+  },
+  "sqlite_schema_version": 2,
+  "static_checks": {
+    "python_compile": "passed",
+    "yaml_parse": "passed",
+    "git_diff_check": "passed"
+  },
+  "not_verified_in_this_local_run": [
+    "Docker build, Compose runtime and container CI (new job configured; Docker unavailable locally)",
+    "Python 3.10, browser, TensorFlow and slow C1-C5 cases on Phase 6 (hosted workflow pending)",
+    "native Windows SIGTERM (POSIX-specific process test)",
+    "published release image or provenance attestation (no tag issued)",
+    "external TLS endpoint, operational backup retention, power-loss durability and remote monitoring",
+    "certified sensor calibration, real-device ML, physical hardware and safety certification"
+  ]
+}

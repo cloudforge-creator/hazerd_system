@@ -118,7 +118,7 @@ def test_public_openapi_is_static_and_contract_valid(env):
     assert payload == SPEC
     assert KEY not in json.dumps(payload)
     assert "test-secret" not in json.dumps(payload)
-    assert len(payload["paths"]) == 7
+    assert len(payload["paths"]) == 8
 
 
 @pytest.mark.parametrize("name", ["status", "history", "alerts", "people"])

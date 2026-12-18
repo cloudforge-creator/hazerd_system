@@ -11,6 +11,8 @@ import hmac
 import os
 import secrets
 import time
+import tempfile
+from pathlib import Path
 from datetime import timedelta
 from functools import wraps
 from urllib.parse import unquote
@@ -23,29 +25,57 @@ from src.dashboard.api import is_versioned_api, register_api
 LOCK_AFTER, LOCK_SECONDS = 5, 60
 
 
+def _strong_secret(value: str) -> str:
+    if not 32 <= len(value) <= 4096:
+        raise ValueError("dashboard secret must contain 32–4096 characters")
+    return value
+
+
+def _read_secret(path: Path) -> str:
+    with path.open(encoding="utf-8") as handle:
+        return _strong_secret(handle.read(4097).strip())
+
+
 def load_secret_key(path: str = "data/secret_key") -> str:
-    if os.environ.get("HAZARD_SECRET"):
-        return os.environ["HAZARD_SECRET"]
-    if os.path.exists(path):
-        return open(path).read().strip()
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    direct = os.environ.get("HAZARD_SECRET")
+    mounted = os.environ.get("HAZARD_SECRET_FILE")
+    if direct is not None and mounted is not None:
+        raise ValueError("configure only HAZARD_SECRET or HAZARD_SECRET_FILE")
+    if direct is not None:
+        return _strong_secret(direct)
+    if mounted is not None:
+        if not mounted:
+            raise ValueError("HAZARD_SECRET_FILE cannot be empty")
+        return _read_secret(Path(mounted))
+
+    target = Path(path)
+    if target.exists():
+        return _read_secret(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
     key = secrets.token_hex(32)
-    with open(path, "w") as f:
-        f.write(key)
+    fd, name = tempfile.mkstemp(prefix=".secret-", dir=target.parent)
     try:
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
-    return key
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(key)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            # No partial or overwritten key, even with concurrent startup.
+            os.link(name, target)
+        except FileExistsError:
+            return _read_secret(target)
+        return key
+    finally:
+        Path(name).unlink(missing_ok=True)
 
 
 def create_app(system, live, users, secret_key: str, runner=None,
                runtime_config_path: str = "data/runtime_config.json", clock=time.time,
                hub=None, monitor=None, people=None, face_engine=None, zones=None, notifier=None,
-               notify_notes=None, ingest=None, device_key=None) -> Flask:
+               notify_notes=None, ingest=None, device_key=None, *, secure_cookie: bool = False) -> Flask:
     app = Flask(__name__)
     app.secret_key = secret_key
-    app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+    app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=secure_cookie,
                       PERMANENT_SESSION_LIFETIME=timedelta(hours=8), MAX_CONTENT_LENGTH=20 * 1024 * 1024)
     attempts = {}                                  # ip -> [fail_count, locked_until]
     storage = system.storage

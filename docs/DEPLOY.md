@@ -4,6 +4,10 @@
 
 The supported and verified scope is the software/simulator, with optional vision and provider adapters. This is not a production safety installation. Run only in a controlled environment; do not connect real machinery or rely on this prototype for safety. Physical validation requires an appropriate independently supervised test setting.
 
+## Packaged simulation / container deployment
+
+Follow the [Phase 6 deployment guide](PHASE6_DEPLOYMENT_LEARNING.md) for Docker Compose, validated environment variables, private secret files, persistent volumes, readiness, online backup and rollback. The packaged profile is simulation-only and rules-only; native development modes below remain separate.
+
 ## Demo modes (PowerShell)
 
 From the repository root in an activated Python 3.10 venv:
@@ -41,7 +45,7 @@ See [independent Gmail, WhatsApp, both and other channels](NOTIFICATIONS.md). Fo
 - Serial and HTTP modes start disarmed. Admin re-arm requires a fresh completed SAFE cycle, no early warning or sensor fault, accepted shutdown command, and no pending HTTP readings or transport inhibit. The host freshness budget is 2 seconds, selected for prototype experiments, not validated safety timing. Console hardware mode remains disarmed. A displayed relay command is not physical feedback.
 - Default bind is `127.0.0.1:5000` (plain HTTP). Do not expose directly to the Internet. If remote development access is essential, use a correctly configured TLS reverse proxy or VPN and restricted network permissions, with session/security review.
 - Use configured admin and viewer accounts rather than sharing credentials. Never include the session key or notification credentials in screenshots.
-- The SQLite database contains user password hashes, events and potentially biometric templates; protect it and backups. Stop the dashboard before a simple file backup. Also protect `data/runtime_config.json`, `data/zones.json`, the local notification JSONs and `data/secret_key` or externally provided `HAZARD_SECRET`. These settings are not all in SQLite.
+- The SQLite database contains user password hashes, events and potentially biometric templates; protect it and backups. Use the verified SQLite online backup CLI in the Phase 6 guide; stop the dashboard before any offline file promotion. Also protect `data/runtime_config.json`, `data/zones.json`, the local notification JSONs and `data/secret_key` or externally provided `HAZARD_SECRET`. These settings are not all in SQLite.
 - The dashboard runner prunes old sensor readings; CSV, alerts/other log retention are separate. Monitor disk use.
 
 ## FYP software demonstration checklist
@@ -66,4 +70,4 @@ python -m pip install -r requirements-test.txt
 python -m pytest -q
 ```
 
-Use a clean test virtual environment (headless OpenCV in the test profile, not both OpenCV wheel variants). For all CI tiers see [Phase 5 guide](PHASE5_TESTING_LEARNING.md). The additive users.auth_epoch migration runs at database open and preserves existing accounts; stop the service and back up the SQLite database before updating. Existing cookies without the new revision will require sign-in again. Optional extras may need reinstalling when dependencies change. Do not overwrite local settings or retrain models unless intended. The ZIP download is a snapshot without Git history; cloning is preferable if future updates are expected.
+Use a clean test virtual environment (headless OpenCV in the test profile, not both OpenCV wheel variants). For all CI tiers see [Phase 5 guide](PHASE5_TESTING_LEARNING.md). Transactional versioned migrations run at database open and preserve existing accounts; stop the service and back up the SQLite database before updating. Existing cookies without the new revision will require sign-in again. Optional extras may need reinstalling when dependencies change. Do not overwrite local settings or retrain models unless intended. The ZIP download is a snapshot without Git history; cloning is preferable if future updates are expected.

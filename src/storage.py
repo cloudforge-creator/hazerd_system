@@ -7,36 +7,8 @@ import threading
 import time
 from typing import Callable
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS sensor_readings(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, source TEXT, gas_raw INTEGER,
-  temperature REAL, humidity REAL, flame INTEGER, faults TEXT,
-  level TEXT, score REAL, predicted_score REAL);
-CREATE TABLE IF NOT EXISTS hazard_events(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, level TEXT, score REAL,
-  reasons TEXT, actions TEXT);
-CREATE TABLE IF NOT EXISTS alerts(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, level TEXT, message TEXT,
-  status TEXT DEFAULT 'ACTIVE');
-CREATE TABLE IF NOT EXISTS system_events(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, kind TEXT, detail TEXT);
-CREATE TABLE IF NOT EXISTS personnel(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, designation TEXT NOT NULL,
-  employee_id TEXT, disabled INTEGER NOT NULL DEFAULT 0, consent_ts REAL, created_ts REAL);
-CREATE TABLE IF NOT EXISTS face_embeddings(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, person_id INTEGER NOT NULL, embedding BLOB NOT NULL, created_ts REAL);
-CREATE TABLE IF NOT EXISTS personnel_events(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, kind TEXT, track_id INTEGER, person_id INTEGER,
-  name TEXT, designation TEXT, zone TEXT, detail TEXT);
-CREATE TABLE IF NOT EXISTS users(
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  username TEXT UNIQUE COLLATE NOCASE NOT NULL,
-  password_hash TEXT NOT NULL,
-  role TEXT NOT NULL CHECK(role IN ('admin','viewer')),
-  disabled INTEGER NOT NULL DEFAULT 0,
-  auth_epoch INTEGER NOT NULL DEFAULT 0,
-  created_ts REAL);
-"""
+from src.migrations import CURRENT_SCHEMA_VERSION, migrate, schema_version
+
 TABLES = {"sensor_readings", "hazard_events", "alerts", "system_events", "users", "personnel", "face_embeddings",
           "personnel_events"}
 
@@ -51,18 +23,22 @@ class Storage:
         self.db.row_factory = sqlite3.Row
         with self.lock:
             try:
-                self.db.executescript(SCHEMA)
-                # Existing databases predate the account revision. Serialize
-                # the additive migration across processes, and either commit
-                # the entire schema change or roll it back.
-                with self.db:
-                    self.db.execute("BEGIN IMMEDIATE")
-                    columns = {row["name"] for row in self.db.execute("PRAGMA table_info(users)")}
-                    if "auth_epoch" not in columns:
-                        self.db.execute("ALTER TABLE users ADD COLUMN auth_epoch INTEGER NOT NULL DEFAULT 0")
-            except Exception:
+                self.schema_version = migrate(self.db)
+            except BaseException:
                 self.db.close()
                 raise
+
+    def ready(self) -> bool:
+        """Bound lock acquisition for a lightweight readiness probe."""
+        if not self.lock.acquire(timeout=0.1):
+            return False
+        try:
+            return (schema_version(self.db) == CURRENT_SCHEMA_VERSION
+                    and self.db.execute("SELECT 1").fetchone()[0] == 1)
+        except sqlite3.Error:
+            return False
+        finally:
+            self.lock.release()
 
     # -- generic helpers (used by UserStore too) --
     def execute(self, sql: str, args=()):

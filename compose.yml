@@ -1,0 +1,30 @@
+services:
+  hazard:
+    image: ${HAZARD_IMAGE:-hazard-system:0.6.0}
+    platform: linux/amd64
+    build:
+      context: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 25s
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,mode=1777
+    environment:
+      HAZARD_MODE: simulation
+      HAZARD_DATA_DIR: /app/data
+      HAZARD_BIND_HOST: 0.0.0.0
+      HAZARD_WEB_PORT: "5000"
+      HAZARD_SCENARIO: ${HAZARD_SCENARIO:-normal}
+      HAZARD_SEED: ${HAZARD_SEED:-42}
+      HAZARD_SECURE_COOKIE: ${HAZARD_SECURE_COOKIE:-false}
+    ports:
+      - "127.0.0.1:${HAZARD_HOST_PORT:-5000}:5000"
+    volumes:
+      - hazard-data:/app/data
+volumes:
+  hazard-data:
