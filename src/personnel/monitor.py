@@ -14,6 +14,7 @@ import time
 from typing import Callable, Optional
 
 from src import config
+from src.sensor_reader import Reading
 from src.decision_engine import Level, Signals
 from src.personnel.registry import PersonStore
 from src.personnel.tracker import FaceTracker
@@ -51,7 +52,7 @@ class PersonnelMonitor(threading.Thread):
         with self._lock:
             return list(self._in_hazard)
 
-    def __call__(self, reading) -> Signals:         # Signals provider for the decision engine
+    def __call__(self, reading: Reading) -> Signals:         # Signals provider for the decision engine
         people = self.people_in_hazard()
         return Signals(people_in_hazard=people) if people else Signals()
 

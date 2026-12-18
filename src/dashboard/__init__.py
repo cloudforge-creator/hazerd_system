@@ -226,14 +226,12 @@ def create_app(system, live, users, secret_key: str, runner=None,
             if session.get("role") != "admin":
                 abort(403)
             values = {k: request.form[k] for k in runtime_config.TUNABLES if k in request.form}
-            clean, errors = runtime_config.validate(values)
+            changed, errors = runtime_config.update(values, system.responder, path=runtime_config_path)
             if errors:
                 for e in errors:
                     flash(e, "error")
             else:
-                changed = runtime_config.apply(clean, system.responder)
                 if changed:
-                    runtime_config.save(runtime_config_path)
                     detail = "; ".join(f"{k}: {o} -> {n}" for k, (o, n) in changed.items())
                     storage.log_system("config_change", f"by={session['user']} {detail}")
                     flash("Saved: " + detail, "ok")

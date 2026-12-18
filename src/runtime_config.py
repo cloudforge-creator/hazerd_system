@@ -3,11 +3,26 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
+from collections.abc import Mapping
+from decimal import Decimal, InvalidOperation
+from threading import RLock
+from typing import TYPE_CHECKING
 
 from src import config
+from src.settings import CONFIG_LOCK
+
+if TYPE_CHECKING:
+    from src.response import ResponseManager
+
+Numeric = int | float
+Values = dict[str, Numeric]
+Changes = dict[str, tuple[Numeric, Numeric]]
+# Serialize competing edits/persistence separately from the decision snapshot lock.
+_UPDATE_LOCK = RLock()
 
 # name: (type, min, max, description)
-TUNABLES = {
+TUNABLES: dict[str, tuple[type[int] | type[float], Numeric, Numeric, str]] = {
     "WARNING_THRESHOLD": (float, 0.05, 0.95, "Fused risk score that raises WARNING"),
     "CRITICAL_THRESHOLD": (float, 0.10, 1.00, "Fused risk score that raises CRITICAL (relay shutdown)"),
     "GAS_SAFE_MAX": (int, 0, 1000, "Gas ADC value at/below which the gas score is 0"),
@@ -30,27 +45,40 @@ TUNABLES = {
 _ORIGINAL = {k: getattr(config, k) for k in TUNABLES}
 
 
-def current() -> dict:
-    return {k: getattr(config, k) for k in TUNABLES}
+def current() -> Values:
+    """Return an independent snapshot of dashboard-editable settings."""
+    with CONFIG_LOCK:
+        return {k: getattr(config, k) for k in TUNABLES}
 
 
-def validate(values: dict):
-    """Return (clean_values, errors). Only known keys are accepted."""
-    clean, errors = {}, []
+def validate(values: object) -> tuple[Values, list[str]]:
+    """Parse only known numeric fields, then validate merged cross-field constraints.
+
+    Reject JSON booleans, fractional integer fields, NaN/Infinity and malformed
+    top-level JSON instead of truncating values or allowing a parsing exception.
+    """
+    if not isinstance(values, Mapping):
+        return {}, ["settings must be a JSON object"]
+    clean: Values = {}
+    errors: list[str] = []
     for k, raw in values.items():
         if k not in TUNABLES:
             errors.append(f"{k}: unknown setting")
             continue
         typ, lo, hi, _ = TUNABLES[k]
         try:
-            v = typ(float(raw)) if typ is int and float(raw) == int(float(raw)) else typ(raw)
-        except (TypeError, ValueError):
-            errors.append(f"{k}: must be a {typ.__name__}")
-            continue
-        if not lo <= v <= hi:
-            errors.append(f"{k}: must be between {lo} and {hi}")
-            continue
-        clean[k] = v
+            if isinstance(raw, bool) or not isinstance(raw, (str, int, float)):
+                raise ValueError
+            number = Decimal(str(raw))
+            if not number.is_finite() or (typ is int and number != number.to_integral_value()):
+                raise ValueError
+            # Compare before conversion, so enormous inputs cannot overflow int/float conversion.
+            if not Decimal(str(lo)) <= number <= Decimal(str(hi)):
+                errors.append(f"{k}: must be between {lo} and {hi}")
+                continue
+            clean[k] = typ(number)
+        except (ValueError, TypeError, InvalidOperation, OverflowError):
+            errors.append(f"{k}: must be a finite {typ.__name__}")
     merged = {**current(), **clean}
     if merged["WARNING_THRESHOLD"] >= merged["CRITICAL_THRESHOLD"]:
         errors.append("WARNING_THRESHOLD must be lower than CRITICAL_THRESHOLD")
@@ -61,37 +89,80 @@ def validate(values: dict):
     return clean, errors
 
 
-def apply(clean: dict, responder=None) -> dict:
-    """Apply validated values live. Returns {name: (old, new)} for what actually changed."""
-    changed = {}
-    for k, v in clean.items():
-        old = getattr(config, k)
-        if old != v:
-            setattr(config, k, v)
-            changed[k] = (old, v)
-    if responder is not None and "NOTIFY_COOLDOWN_S" in clean:
-        responder.cooldown = clean["NOTIFY_COOLDOWN_S"]
+def _write_atomic(path: str, values: Values) -> None:
+    """Replace the JSON atomically; keep the prior file if writing fails."""
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory,
+                                         prefix=".runtime-config-", suffix=".tmp", delete=False) as f:
+            tmp = f.name
+            json.dump(values, f, indent=2, allow_nan=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        if tmp is not None and os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def update(values: object, responder: ResponseManager | None = None,
+           *, path: str | None = None) -> tuple[Changes, list[str]]:
+    """Serialize validation/persistence and publish the edit under the snapshot lock.
+
+    When path is provided, persist the candidate first. A validation or file
+    write failure leaves the current in-memory settings and prior file intact.
+    """
+    with _UPDATE_LOCK:
+        clean, errors = validate(values)
+        if errors:
+            return {}, errors
+        before = current()
+        changed = {k: (before[k], v) for k, v in clean.items() if before[k] != v}
+        # Disk I/O must not hold CONFIG_LOCK: monitoring can keep using the old
+        # complete policy while a slow settings write is pending.
+        if path is not None and changed:
+            try:
+                _write_atomic(path, {**before, **clean})
+            except OSError as exc:
+                return {}, [f"could not save settings: {exc}"]
+        with CONFIG_LOCK:
+            for k, (_, v) in changed.items():
+                setattr(config, k, v)
+            if responder is not None and "NOTIFY_COOLDOWN_S" in clean:
+                responder.cooldown = clean["NOTIFY_COOLDOWN_S"]
+        return changed, []
+
+
+def apply(clean: Values, responder: ResponseManager | None = None) -> Changes:
+    """Compatibility API: apply a valid edit, or raise without partial changes."""
+    changed, errors = update(clean, responder)
+    if errors:
+        raise ValueError("; ".join(errors))
     return changed
 
 
 def save(path: str) -> None:
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    json.dump(current(), open(path, "w"), indent=2)
+    with _UPDATE_LOCK:
+        _write_atomic(path, current())
 
 
-def load_overrides(path: str, responder=None) -> list:
-    """Load persisted settings at start-up; invalid files are ignored loudly, never half-applied."""
-    if not os.path.exists(path):
+def load_overrides(path: str, responder: ResponseManager | None = None) -> list[str]:
+    """Load saved JSON at startup, refusing malformed or invalid files."""
+    with _UPDATE_LOCK:
+        if not os.path.exists(path):
+            return []
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                values = json.load(f)
+        except (OSError, ValueError) as exc:
+            return [f"could not read {path}: {exc}"]
+        _, errors = update(values, responder)
+        if errors:
+            return [f"ignored {path}: " + "; ".join(errors)]
         return []
-    try:
-        clean, errors = validate(json.load(open(path)))
-    except (OSError, ValueError) as exc:
-        return [f"could not read {path}: {exc}"]
-    if errors:
-        return [f"ignored {path}: " + "; ".join(errors)]
-    apply(clean, responder)
-    return []
 
 
-def reset_to_defaults(responder=None) -> None:
+def reset_to_defaults(responder: ResponseManager | None = None) -> None:
     apply(dict(_ORIGINAL), responder)
