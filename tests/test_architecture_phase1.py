@@ -219,11 +219,11 @@ def test_reader_and_provider_can_be_replaced_without_changing_pipeline():
                           responder=ResponseManager(reader, notifiers=[]))
     try:
         system.start()
-        assert reader.take_commands() == ["RELAY:1"]
+        assert reader.take_commands() == ["RELAY:0"]
         reader.put({"gas": 180, "temp": 27, "hum": 55, "flame": 1})
         r, decision, executed = system.step()
         assert r.source == "http" and decision.level == Level.CRITICAL
-        assert "RELAY_SHUTDOWN" in executed and "RELAY:0" in reader.take_commands()
+        assert system.responder.relay_latched and "RELAY:0" in reader.take_commands()
         assert storage.count("sensor_readings") == 1 and storage.count("alerts") == 1
     finally:
         system.stop()

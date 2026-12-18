@@ -5,6 +5,7 @@ consistent read-only decision policies. Other modules still read these defaults.
 """
 
 SERIAL_BAUD: int = 9600
+SOFTWARE_FRESHNESS_S: float = 2.0   # prototype host freshness budget; not a certified deadline
 CYCLE_SECONDS: float = 0.5          # one reading cycle
 STALE_AFTER_SECONDS: float = 3.0    # no fresh data for this long -> link fault
 

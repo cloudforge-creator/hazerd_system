@@ -22,6 +22,20 @@ The versioned JSON routes and legacy aliases share common handlers and security 
 
 The offline replay path captures exact readings/signals, frozen policy and virtual time, exercises the actual software cycle, and records software command/notification intents and logical in-memory SQLite rows. [Reference matrix](../evaluation/replay-reference.json): all 8 scenario/mode cases matched on two runs, 1,440 frames per pass (2,880 total), with no physical I/O. Local Python 3.12.16 tests: 292 selected passed, 0 failed, 0 skipped, including 61 replay cases; 7 longer ML/evaluation tests were deselected, and TensorFlow/deep-learning module excluded. See [Phase 3 learning guide](PHASE3_REPLAY_LEARNING.md) for exact commands and limits. Changes include the omitted EARLY_WARNING alert kind in the v1 contract, not changes to physical risk thresholds. This verifies repeatability, not model metrics or field reliability. Hosted CI evidence remains separate.
 
+## Phase 4 software fault-recovery verification (18 December 2026)
+
+316 selected Python 3.12.16 tests passed (0 failures, 0 skips; seven slower
+training/evaluation cases deselected and the optional TensorFlow module excluded),
+including 24 new fault-injection tests. Real adapters now start disarmed;
+shutdown intent survives command errors, retries precede optional responses,
+stale HTTP inputs and expired enables are inhibited, and operator re-arm is
+gated on fresh completed SAFE monitoring. All eight replay cases remain
+deterministic with the deliberate command-order change. See
+[Phase 4 learning guide](PHASE4_SAFETY_LEARNING.md) for reproduction, selected
+timing budgets, and open hardware/protocol limitations. This is not fault
+tolerance certification or independent electrical validation. Hosted CI is
+separate.
+
 ## Newer hosted verification (13 December 2026)
 
 [Software CI run 49145145422](https://github.com/cloudforge-creator/hazerd_system/actions/runs/49145145422) for commit `1a2968b` completed successfully. Job logs report **118 passed, 3 skipped** for Python tests in the core hosted environment. Arduino Uno firmware compilation, deterministic synthetic training, **full C1–C5 execution** and report upload also succeeded; the PR smoke step was skipped on this push as designed. This is a different environment from the November local 170-test record. The uploaded report is separate from the committed November artifact; its numeric results are not reproduced here, and successful CI execution does not establish that each acceptance target is satisfied. Live hardware, optional camera accuracy and real notification delivery remain outside this evidence.

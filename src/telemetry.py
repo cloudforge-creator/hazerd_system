@@ -146,10 +146,10 @@ def validate_recording(document: Any) -> dict:
         # A complete link dropout is already a canonical fault Reading in the
         # serial/HTTP adapters. Otherwise every missing/out-of-range field must
         # have its canonical diagnostic; never replay an invalid field as healthy.
-        complete_dropout = ("link:no_data" in r.faults and
+        complete_dropout = (any(f in r.faults for f in ("link:no_data", "link:stale")) and
                             all(getattr(r, field) is None for field in SENSOR_FIELDS))
-        if "link:no_data" in r.faults and not complete_dropout:
-            raise ValueError(f"frame {i}: link:no_data must not carry stale sensor values")
+        if any(f in r.faults for f in ("link:no_data", "link:stale")) and not complete_dropout:
+            raise ValueError(f"frame {i}: link fault must not carry stale sensor values")
         if not complete_dropout and not set(validate(r)) <= set(r.faults):
             raise ValueError(f"frame {i}: missing canonical sensor fault diagnostics")
         if origin["signal_mode"] == "rules" and any(

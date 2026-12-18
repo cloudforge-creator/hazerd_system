@@ -196,7 +196,7 @@ python -m scripts.verify_replay
 
 The tool refuses to overwrite recordings/reports and ignores local `data/replay/` content in Git. Existing chronological sensor CSV logs can be imported with `python -m src.replay from-csv --input data/logs/sensor_log.csv --out data/replay/imported.json`; this captures current policy and rule inputs only, not the historical live model/configuration. For ordinary live simulation, `src.main --sim --seed 2026` sets the noise seed but not the wall-clock epoch.
 
-[Recording JSON Schema](src/telemetry_schema.json) · [Phase 3 learning and verification guide](docs/PHASE3_REPLAY_LEARNING.md) · [Reference matrix](evaluation/replay-reference.json). All eight scenario/mode cases (1,440 frames per pass) matched in the local Python 3.12.16 / NumPy 1.26.4 environment. This is software repeatability, not physical hazard validation or ML accuracy.
+[Recording JSON Schema](src/telemetry_schema.json) · [Phase 3 learning and verification guide](docs/PHASE3_REPLAY_LEARNING.md) · [Reference matrix](evaluation/replay-reference.json). All eight scenario/mode cases (1,440 frames per pass) matched in the local Python 3.12.16 / NumPy 1.26.4 environment; Phase 4 refreshed report hashes for shutdown-first action ordering. This is software repeatability, not physical hazard validation or ML accuracy.
 
 ## Models and evaluation
 
@@ -252,9 +252,9 @@ The engine combines a physical rule floor, capped AI evidence and an agreement b
 |---|---|
 | SAFE | Normal monitoring; clear buzzer when safe without early warning; do not automatically re-arm a latched relay |
 | Early warning / WARNING / persistent sensor fault | Alert/event logging and notification request, subject to deduplication/cooldown |
-| CRITICAL | Alert, buzzer ON, notification request and one latched relay shutdown command |
+| CRITICAL | Latch and attempt shutdown first, then buzzer and notification; retry pending shutdown even after risk clears |
 | Person detected in flagged hazard zone while non-SAFE | Additional cooldown-limited emergency notification; occupancy itself does not change hazard level |
-| Authorized re-arm | Manual admin action, permitted only while current engine level is SAFE |
+| Authorized re-arm | Manual admin action after a fresh completed SAFE cycle with no sensor fault/early warning and an accepted shutdown command |
 
 Response labels and logs represent software state or commands; they are not a physical actuator acknowledgement.
 
@@ -387,8 +387,8 @@ C5 rule-plus-ML evaluation: accelerated one-hour soak projected Python heap grow
 - Default dashboard bind is localhost over plain HTTP. Nonlocal exposure requires appropriate authentication, TLS/reverse-proxy/VPN configuration and review. Do not expose a prototype directly to the Internet.
 - Invalid, non-finite, missing and out-of-range sensor data becomes explicit faults; serial mode never silently switches to simulation. Valid remaining fields can still contribute evidence.
 - Guarded model fusion, debounced gas threshold, hysteresis, latched shutdown and authorized re-arm are software behaviors, not proof of field safety.
-- Serial host sends HEARTBEAT on valid readings; Uno source has a 2.5-second watchdog and off-at-boot logic. CI only established source compilation, not actual electrical behavior. ESP32 source handles failed HTTP/wireless connections; board tests are pending.
-- Dashboard runner attempts a shutdown command after 20 consecutive monitoring exceptions and logs send failure separately. `/healthz` can return 503. Relay acknowledgment and actual physical state are unverified.
+- Serial/HTTP modes start disarmed. The serial host renews HEARTBEAT only after a timely valid decision/response/persistence cycle while enabled, or during explicit eligible re-arm. Uno source has a 2.5-second watchdog and off-at-boot logic; no physical operation is verified. HTTP rejects stale queued readings and expires pending enable commands; stale monitoring or faulty ingress inhibits enable.
+- Dashboard runner attempts shutdown on the first monitoring exception or startup failure; after 20 consecutive exceptions it stops monitoring. It reports stalled cycles via `/healthz` (503). Shutdown intent and adapter acceptance are separate, and physical state is always unverified. See [Phase 4 software fault recovery](docs/PHASE4_SAFETY_LEARNING.md).
 - SQLite operations are locked across threads; dashboard runner retains the newest 2,419,200-reading window (about 14 days at 2 Hz). Alerts and other logs remain; CSV retention is separate.
 - Notifications are bounded, asynchronous, retried and drained on normal shutdown where possible. Drops, duplicates, partial provider failures and shutdown timeouts remain possible.
 - Face templates are sensitive biometric data. Obtain consent; store only what is required and protect database, backups, footage and recipient data. No liveness or production occupancy guarantee.
@@ -415,6 +415,7 @@ See the [release readiness checklist](docs/RELEASE_READINESS.md) for detail.
 | [Phase 1 architecture learning guide](docs/PHASE1_ARCHITECTURE_LEARNING.md) | Typed policy snapshots, adapters, dependency injection and regression evidence |
 | [Phase 2 API learning guide](docs/PHASE2_API_LEARNING.md) | Versioned routing, authentication, OpenAPI schemas and contract tests |
 | [Phase 3 replay learning guide](docs/PHASE3_REPLAY_LEARNING.md) | Seeded telemetry, virtual clock, frozen policy, offline replay and verification |
+| [Phase 4 fault recovery learning guide](docs/PHASE4_SAFETY_LEARNING.md) | Shutdown prioritization, stale-input guard, startup/manual reset, heartbeat and fault injection |
 | [API and database](docs/API_AND_DATABASE.md) | All routes, request/response contract, SQLite schema and retention |
 | [Deployment](docs/DEPLOY.md) | Modes, local setup, access and backups |
 | [Notifications](docs/NOTIFICATIONS.md) | Gmail, WhatsApp, both channels and independent tests |

@@ -49,7 +49,7 @@ flowchart LR
     FRAME --> FLASK
 ```
 
-The dashboard's admin actions can update tunable configuration, acknowledge an alert or request a re-arm; they do not bypass the SAFE reset guard. The camera hub shares a single frame source rather than opening one per viewer. Database access is through `Storage`, including from users/personnel stores. The console path does not create a Flask server.
+The dashboard's admin actions can update tunable configuration, acknowledge an alert or request a re-arm; they do not bypass the fresh completed SAFE cycle, latch, fault and transport guards. The camera hub shares a single frame source rather than opening one per viewer. Database access is through `Storage`, including from users/personnel stores. The console path does not create a Flask server.
 
 ## Versioned API architecture
 
@@ -206,7 +206,7 @@ The UCI 128-feature gas-array experiments are research and are not the live RF s
 | [signals.py](../src/signals.py) | Merge outputs of enabled AI/personnel providers |
 | [predictive.py](../src/predictive.py) | Linear trend risk forecast |
 | [decision_engine.py](../src/decision_engine.py) | Sensor rules, fusion, guards, states, hysteresis, prediction, action plan |
-| [response.py](../src/response.py) | Buzzer/relay commands, cooldowns and latch/reset logic |
+| [response.py](../src/response.py) | Shutdown-first command prioritization, pending/accepted latch, optional channel isolation and cooldowns |
 | [notifiers.py](../src/notifiers.py) | SMTP/Telegram/Twilio/webhook construction, router and asynchronous queue |
 | [storage.py](../src/storage.py) | SQLite schema, thread-safe SQL helpers, readings, alerts and logs |
 | [pipeline.py](../src/pipeline.py) | End-to-end per-cycle orchestration |
@@ -291,3 +291,7 @@ The UCI 128-feature gas-array experiments are research and are not the live RF s
 | [test_evaluation.py](../tests/test_evaluation.py) | Evaluation pipeline and reporting |
 
 Package `__init__.py` files and test helpers support module organization; they are not independent feature modules. The source and tests are authoritative if a future change makes this guide stale.
+
+### Software fault recovery (Phase 4)
+
+Real sensor adapters start disarmed. The pipeline latches shutdown on an invalid/expired sample or processing exception independently of hazard-level hysteresis. A fresh SAFE completed cycle is required for explicit admin re-arm; the cycle lock serializes the reset with monitoring. The HTTP adapter coalesces relay commands and retains shutdown requests, while serial heartbeat is issued only after completed valid cycles while enabled. The health observer reports stalls but is not an independent actuator. See [Phase 4 learning and limitations](PHASE4_SAFETY_LEARNING.md).

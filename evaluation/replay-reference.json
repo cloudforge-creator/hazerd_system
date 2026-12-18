@@ -41,7 +41,7 @@
     {
       "identical": true,
       "input_sha256": "1ffdf1af29b9efaa7433211d071c97698389fefe66df8b0203232d28c051080d",
-      "report_sha256": "5d755bcc3ad8c269c93fa83aba28c0afd7016faae5f1f292482caa1fd8c58e11",
+      "report_sha256": "d5829338815a0020b97615e2b408b32bf5b2305a8dfcc00ef4625f537e84ee26",
       "scenario": "gas_leak",
       "signal_mode": "rules",
       "summary": {
@@ -60,7 +60,7 @@
     {
       "identical": true,
       "input_sha256": "e619e7041e2e7fc7663bd971d8025a8b7e214fd0a0e1a2305a52c9fd7e541448",
-      "report_sha256": "475edc8b5fca31ecd2190f6e5bf393d7288650248a8927b69cd95b226c738b99",
+      "report_sha256": "5793d858110026738b59fc28874ccc1e24724786277189537a4cb3dcf59b9704",
       "scenario": "gas_leak",
       "signal_mode": "synthetic",
       "summary": {
@@ -79,7 +79,7 @@
     {
       "identical": true,
       "input_sha256": "b2258772e5f300c125aba2ec81ec4c0e344cd2141c51f7c91ad5f8d58e4d6c57",
-      "report_sha256": "b02566a51dc3f4c072b3fd36133919f1005ce2fb65371723a8b331f6ac8413e1",
+      "report_sha256": "747aed5535282106328d755521f21bffe544e0cca4ab922fbf9df9798bd55893",
       "scenario": "overheat",
       "signal_mode": "rules",
       "summary": {
@@ -98,7 +98,7 @@
     {
       "identical": true,
       "input_sha256": "995903c41785c9a7a190a2d0a5f5ff335c9c36f94fc4914cbfd141088c12b708",
-      "report_sha256": "b6e47573eccdd3d41c4d306b57bc15acef645ce5976f3379033672cbd7aee389",
+      "report_sha256": "0eaf26ba82da719ed6709f520bdc29379ee40aea87a6d0d09201baee802d48a6",
       "scenario": "overheat",
       "signal_mode": "synthetic",
       "summary": {
@@ -117,7 +117,7 @@
     {
       "identical": true,
       "input_sha256": "e45d0a7b57f38ce37cabdc2baf74ae093cc0398c89e97c11273c3d17ad07da79",
-      "report_sha256": "a1632b6c891ba23598b70f4f564400e4df736428080e64fd40d15916cb059fbe",
+      "report_sha256": "9a1bbd52754c433ab6ddbb8cdcf71d9068b57bd490340edbc658bb47cf40b205",
       "scenario": "fire",
       "signal_mode": "rules",
       "summary": {
@@ -136,7 +136,7 @@
     {
       "identical": true,
       "input_sha256": "e16ecf90fc5cb7e0e8c267de81dee7ff8a4c38942232a68ec2df416631e98357",
-      "report_sha256": "41b3117d841125be33fb392c1fddb2a18819c7c8bf9bc866bc517a66169881f6",
+      "report_sha256": "f1e5e04eb9f76602af689b1846c861daf3ab3159f39242f96d273e65160955c2",
       "scenario": "fire",
       "signal_mode": "synthetic",
       "summary": {

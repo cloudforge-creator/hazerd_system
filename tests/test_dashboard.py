@@ -171,7 +171,13 @@ def test_reset_latch_refused_unless_safe(env):
     assert env["system"].responder.relay_latched and env["system"].engine.level == Level.CRITICAL
     c.post("/control/reset", data={"csrf_token": token(c, "/")})
     assert env["system"].responder.relay_latched                       # refused
-    env["system"].engine.level = Level.SAFE
+    env["system"].engine.level = Level.SAFE   # changing a mutable field cannot authorize a reset
+    c.post("/control/reset", data={"csrf_token": token(c, "/")})
+    assert env["system"].responder.relay_latched
+    env["system"].reader.scenario = "normal"
+    for _ in range(40):
+        env["live"].update(*env["system"].step())
+    assert env["system"].last_decision.level == Level.SAFE
     c.post("/control/reset", data={"csrf_token": token(c, "/")})
     assert not env["system"].responder.relay_latched and env["sent"][-1] == "RELAY:1"
 

@@ -24,11 +24,18 @@
     set('gas', fmt(r.gas_raw)); set('temp', fmt(r.temperature, 1)); set('hum', fmt(r.humidity, 1));
     set('flame', r.flame === null || r.flame === undefined ? '–' : (r.flame ? 'FLAME DETECTED' : 'none'));
     set('faults', r.faults && r.faults.length ? r.faults.join(', ') : 'none');
-    set('relay', s.relay); set('buzzer', s.buzzer);
+    var safety = s.safety || {};
+    var commandLabels = {arm_accepted: 'Enable accepted (unverified)', shutdown_accepted: 'Shutdown accepted (latched, unverified)', shutdown_pending: 'Shutdown pending (latched)', unknown: 'Unknown'};
+    set('relay', safety.transport_inhibited ? 'HTTP enable inhibited; physical state unknown' : (commandLabels[safety.relay_command] || s.relay));
+    set('buzzer', s.buzzer);
+    set('reset-eligibility', safety.reset_eligible ? 'Eligible on latest check' : 'Not eligible');
+    set('fresh-cycle', safety.monitoring_fresh ? 'yes' : 'no');
+    var failure = safety.last_response_error;
+    set('response-errors', String(safety.response_errors || 0) + (failure ? ' — ' + failure.action + ': ' + failure.error : ''));
     set('mode', s.mode); set('uptime', fmt(s.uptime_s, 0));
     set('steps', s.steps + ' / ' + s.errors); set('age', fmt(s.reading_age_s, 1));
     set('lasterr', s.last_error || 'none'); set('ai', (s.ai || []).join(' | ') || '–');
-    $('crash-banner').classList.toggle('hidden', !s.crashed);
+    $('crash-banner').classList.toggle('hidden', !(s.crashed || s.runner_alive === false || safety.runner_stalled));
   }
 
   function drawLine(canvas, values, color, guides) {

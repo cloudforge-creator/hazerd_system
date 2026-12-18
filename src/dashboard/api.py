@@ -52,7 +52,15 @@ def register_api(app: Flask, system, live, login_required, *, runner=None,
                "degraded": bool(d.degraded) if d else False,
                "reasons": list(d.reasons) if d else [], "actions": list(d.actions) if d else [],
                "executed": ex, "mode": live.mode, "ai": live.ai,
-               "relay": "SHUT DOWN (latched)" if resp.relay_latched else "POWERED",
+               "relay": resp.relay_status,
+               "safety": {"relay_command": resp.relay_command, "shutdown_latched": resp.relay_latched,
+                          "physical_feedback": False, "transport_inhibited": bool(getattr(system.reader, "inhibited", False)),
+                          "reset_eligible": not crashed
+                          and (runner is None or runner.is_alive()) and system.can_reset(),
+                          "monitoring_fresh": system.monitoring_fresh(),
+                          "response_errors": resp.failure_count,
+                          "last_response_error": resp.last_failure,
+                          "runner_stalled": bool(runner and getattr(runner, "stalled", lambda: False)())},
                "buzzer": "ON" if resp.buzzer_on else "OFF",
                "uptime_s": round(time.time() - live.started, 1), "steps": steps, "errors": errors,
                "last_error": last_error, "crashed": crashed,
@@ -96,7 +104,7 @@ def register_api(app: Flask, system, live, login_required, *, runner=None,
     def healthz():
         with live.lock:
             crashed = live.crashed
-        ok = not crashed and (runner is None or runner.is_alive())
+        ok = not crashed and (runner is None or (runner.is_alive() and not getattr(runner, "stalled", lambda: False)()))
         return jsonify(status="ok" if ok else "degraded"), (200 if ok else 503)
 
     @app.get(API_PREFIX + "/openapi.json")
@@ -135,5 +143,9 @@ def register_api(app: Flask, system, live, login_required, *, runner=None,
             return jsonify(error="values must be numbers"), 400
         # Keep existing fail-aware parser behavior: missing and out-of-range
         # values enter the queue as readings with faults, not silent zeroes.
-        ingest.put(body)
-        return jsonify(ok=True, commands=ingest.take_commands())
+        reading = ingest.put(body)
+        # In an actual HTTP-backed pipeline, a healthy web server must not
+        # supply enable commands while monitoring is stale or this input faulty.
+        safe_transport = (system.reader is not ingest or
+                          (system.monitoring_fresh() and reading.valid))
+        return jsonify(ok=True, commands=ingest.take_commands(safe_transport=safe_transport))
