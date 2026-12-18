@@ -93,8 +93,11 @@ def run_dashboard(args, system, reader, ai_lines, parts) -> None:
         pass
     finally:
         runner.stop()
-        cleanup(parts)
-        system.stop()
+        try:
+            if not system.stop():
+                print("[safety] stop incomplete or shutdown command not accepted; physical state unverified")
+        finally:
+            cleanup(parts)
 
 
 def main() -> None:
@@ -207,9 +210,9 @@ def main() -> None:
         return
     if parts.monitor is not None:
         parts.monitor.start()
-    system.start()
     start = time.time()
     try:
+        system.start()
         while True:
             t0 = time.time()
             r, d, executed = system.step()
@@ -226,8 +229,11 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
-        cleanup(parts)
-        system.stop()
+        try:
+            if not system.stop():
+                print("[safety] stop incomplete or shutdown command not accepted; physical state unverified")
+        finally:
+            cleanup(parts)
 
 
 if __name__ == "__main__":

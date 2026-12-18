@@ -224,11 +224,11 @@ def create_app(system, live, users, secret_key: str, runner=None,
     @app.route("/control/reset", methods=["POST"])
     @admin_required
     def reset_latch():
-        if system.responder.reset_latch(system.engine.level):
+        if not live.crashed and (runner is None or runner.is_alive()) and system.reset_latch():
             storage.log_system("relay_reset", f"by={session['user']}")
-            flash("Machine re-armed (relay powered).", "ok")
+            flash("Enable command accepted by adapter; physical relay state is unverified.", "ok")
         else:
-            flash(f"Refused: system is {system.engine.level.value}. Reset is only allowed when SAFE.", "error")
+            flash("Reset refused: requires active monitoring, a fresh completed SAFE cycle, and an accepted shutdown command.", "error")
         return redirect(url_for("dashboard"))
 
     register_api(app, system, live, login_required, runner=runner, monitor=monitor,

@@ -48,6 +48,17 @@ The versioned interface is documented in [OpenAPI 3.1 JSON](../src/dashboard/ope
   "ai": ["ML models loaded", "temperature LSTM off (no device-trained model)", "camera off"],
   "relay": "POWERED",
   "buzzer": "OFF",
+  "safety": {
+    "relay_command": "arm_accepted",
+    "shutdown_latched": false,
+    "physical_feedback": false,
+    "transport_inhibited": false,
+    "reset_eligible": false,
+    "monitoring_fresh": true,
+    "response_errors": 0,
+    "last_response_error": null,
+    "runner_stalled": false
+  },
   "uptime_s": 8.0,
   "steps": 16,
   "errors": 0,
@@ -66,7 +77,7 @@ The versioned interface is documented in [OpenAPI 3.1 JSON](../src/dashboard/ope
 }
 ```
 
-Before the first completed cycle some decision/reading fields are null. AI status is informational; it does not guarantee a model has completed warm-up or been validated. Relay/buzzer values represent responder state, not hardware feedback. Simulated reading age is reported as zero; real readings use elapsed time since timestamp.
+Before the first completed cycle some decision/reading fields are null. AI status is informational; it does not guarantee a model has completed warm-up or been validated. Relay/buzzer values represent responder state, not hardware feedback. The legacy relay strings POWERED and SHUT DOWN (latched) denote adapter acceptance only. UNKNOWN and SHUTDOWN PENDING (latched) distinguish no enable/shutdown result and an outstanding shutdown request. The safety object exposes software command state, transport inhibition, error count, freshness and reset eligibility (a hint, rechecked at reset time). Simulated reading age is reported as zero; real readings use elapsed time since timestamp.
 
 History rows correspond to `sensor_readings` in the schema below and use Unix seconds for `ts`. Alert rows have `id`, `ts`, `level`, `message` and `status`; an early-warning alert may use `EARLY_WARNING` as its kind in addition to hazard levels. Status is ACTIVE or ACKNOWLEDGED in normal application behavior. Alert acknowledgment is an application action; it does not clear the physical hazard or reset the latch.
 
@@ -99,7 +110,7 @@ Example reply:
 {"ok":true,"commands":[]}
 ```
 
-A transport-level HTTP 200 means the sample was queued, even if sensor values have faults. It does not confirm a completed decision, persistence or physical action. Invalid JSON, unknown keys and nonnumeric fields are rejected before enqueuing. A rejected request does not drain the software command buffer. Commands can include `RELAY:0`, `RELAY:1`, `BUZZER:0` or `BUZZER:1`. They are drained from the reader's software command buffer when a device posts, not acknowledged by a physical device. QueueSensorReader holds up to 50 readings in a bounded queue, evicts old queued data under load, and returns a link:no_data fault after its read timeout (default 2 seconds). The command deque holds at most 20 entries.
+A transport-level HTTP 200 means the sample was queued, even if sensor values have faults. It does not confirm a completed decision, persistence or physical action. Invalid JSON, unknown keys and nonnumeric fields are rejected before enqueuing. A rejected request does not drain the software command buffer. Commands can include `RELAY:0`, `RELAY:1`, `BUZZER:0` or `BUZZER:1`. Optional commands are drained from the reader when a device posts. A pending relay command is stored separately (shutdown supersedes enable and is repeated until explicit re-arm; an enable request expires after 2 seconds). A real HTTP pipeline inhibits enable when its last completed valid cycle is stale or incoming data is faulty. No firmware acknowledgement is implemented. QueueSensorReader holds up to 50 readings, evicts old samples under load, and reports link:no_data after timeout or link:stale for queued samples older than the 2-second prototype freshness budget. The optional command deque holds at most 20 entries.
 
 ## Browser pages and mutation routes
 
@@ -116,7 +127,7 @@ All POST operations below are CSRF-protected browser form submissions. Angle-bra
 | `GET /logs` | Signed-in | `kind=readings` (or events, system, people), `n` defaults 100, clamped 1–500 |
 | `GET /config` | Signed-in | Show tunables and notification status |
 | `POST /config` | Admin | Fields matching `runtime_config.TUNABLES`; strict numeric/range/cross-field validation, atomic local JSON replacement before locked live update, audit |
-| `POST /control/reset` | Admin | Reset only if current engine level SAFE; software relay command |
+| `POST /control/reset` | Admin | Reset only after fresh completed SAFE cycle, no early warning/fault, shutdown accepted, monitoring active; software enable request |
 | `GET /camera` | Signed-in | Camera view, monitor status and zone configuration |
 | `POST /zones/save` | Admin | `zones_json`, validate normalized zone coordinates/designations, persist when enabled |
 | `GET /personnel` | Signed-in | Registry and optional face model/camera status |

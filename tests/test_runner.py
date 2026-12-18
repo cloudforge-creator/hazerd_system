@@ -1,4 +1,5 @@
 from src.runner import LiveState, Runner
+from src.response import ResponseManager
 
 
 class FakeStorage:
@@ -23,10 +24,13 @@ class FakeLink:
 class FakeSystem:
     def __init__(self, link):
         self.storage = FakeStorage()
-        self.responder = type("Responder", (), {"link": link})()
+        self.responder = ResponseManager(link)
+
+    def fail_safe(self, **kwargs):
+        return self.responder.request_shutdown(**kwargs)
 
 
-def test_fail_safe_logs_serial_write_without_claiming_physical_shutdown():
+def test_fail_safe_logs_adapter_acceptance_without_claiming_physical_shutdown():
     link = FakeLink()
     system = FakeSystem(link)
     live = LiveState()
@@ -43,7 +47,7 @@ def test_fail_safe_reports_send_failure_truthfully():
     live = LiveState()
     runner = Runner(system, live, cycle=0.5, pace=False)
     runner._fail_safe()
-    assert any(kind == "relay_shutdown_failed" and "serial disconnected" in detail
+    assert any(kind == "relay_shutdown_failed" and "not accepted" in detail
                for kind, detail in system.storage.events)
     assert not any(kind == "relay_shutdown_sent" for kind, _ in system.storage.events)
     assert live.errors == 1

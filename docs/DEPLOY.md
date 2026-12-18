@@ -37,8 +37,8 @@ See [independent Gmail, WhatsApp, both and other channels](NOTIFICATIONS.md). Fo
 
 ## Operational behavior and access
 
-- The monitoring loop's 20-consecutive-exception guard attempts a relay shutdown command and sets a monitoring-stopped status; failures are recorded separately. No physical relay acknowledgment is implemented. The health endpoint signals runner failure, not field safety or device validity.
-- Software latch re-arm is admin-only and allowed only in SAFE. A displayed relay state is not a physical measurement.
+- Startup or the first monitoring exception triggers a shutdown command attempt; 20 consecutive errors stop the runner. Health detects a stalled runner (5 seconds or four configured cycles, whichever is longer), not field safety. No physical relay acknowledgement is implemented.
+- Serial and HTTP modes start disarmed. Admin re-arm requires a fresh completed SAFE cycle, no early warning or sensor fault, accepted shutdown command, and no pending HTTP readings or transport inhibit. The host freshness budget is 2 seconds, selected for prototype experiments, not validated safety timing. Console hardware mode remains disarmed. A displayed relay command is not physical feedback.
 - Default bind is `127.0.0.1:5000` (plain HTTP). Do not expose directly to the Internet. If remote development access is essential, use a correctly configured TLS reverse proxy or VPN and restricted network permissions, with session/security review.
 - Use configured admin and viewer accounts rather than sharing credentials. Never include the session key or notification credentials in screenshots.
 - The SQLite database contains user password hashes, events and potentially biometric templates; protect it and backups. Stop the dashboard before a simple file backup. Also protect `data/runtime_config.json`, `data/zones.json`, the local notification JSONs and `data/secret_key` or externally provided `HAZARD_SECRET`. These settings are not all in SQLite.
@@ -49,7 +49,7 @@ See [independent Gmail, WhatsApp, both and other channels](NOTIFICATIONS.md). Fo
 - [ ] Prepare a fresh/isolated demo database and administrator; no real recipient config required.
 - [ ] Run normal simulation, verify readings/SAFE, confirm `/healthz` and current model status.
 - [ ] Start gas-leak, overheat or fire simulation separately; observe warning/critical transitions, software shutdown latch and events. Do not trigger real messages or physical loads.
-- [ ] Show alert acknowledgment, viewer/admin permissions, logs and config validation using the UI. Re-arm only once SAFE.
+- [ ] Show alert acknowledgment, viewer/admin permissions, logs and config validation using the UI. Request re-arm only after a fresh completed SAFE cycle; verify refusal with stale or invalid input.
 - [ ] Optionally show live camera or consented recorded footage and explain CNN corroboration and research LSTM boundary; face recognition requires consent.
 - [ ] Open `/api/v1/status` and `/api/v1/history?n=10` while signed in; inspect the demo SQLite file read-only.
 - [ ] Present the dated evaluation results, failed C2 target, model limitations and software-only scope. Do not describe CI compile as physical testing.

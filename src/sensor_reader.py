@@ -86,6 +86,8 @@ def build_reading(fields: dict, source: str, timestamp: Optional[float] = None) 
 class SerialSensorReader:
     """Reads the Arduino; serial mode never silently falls back to simulation."""
 
+    requires_manual_arm = True
+
     def __init__(self, port: Optional[str] = None, baud: int = config.SERIAL_BAUD,
                  timeout: float = 2.0):
         import serial
@@ -97,26 +99,25 @@ class SerialSensorReader:
                 raise RuntimeError("No serial port found. Connect the board or use --sim.")
             port = ports[0].device
         self.port = port
-        self.ser = serial.Serial(port, baud, timeout=timeout)
+        self.ser = serial.Serial(port, baud, timeout=timeout, write_timeout=timeout)
         time.sleep(2.0)
         self.ser.reset_input_buffer()
-        self.send("HEARTBEAT")  # arm the firmware watchdog before system startup sends RELAY:1
+
 
     def read(self) -> Reading:
-        raw = self.ser.readline().decode("ascii", errors="ignore")
+        raw = self.ser.readline().decode("ascii", errors="replace")
         now = time.time()
-        if not raw.strip():
+        if not raw.strip() or not raw.endswith("\n"):
             return Reading(timestamp=now, faults=["link:no_data"], source="serial")
-        reading = build_reading(parse_line(raw), "serial", now)
-        if reading.valid:
-            self.send("HEARTBEAT")
-        return reading
+        return build_reading(parse_line(raw), "serial", now)
 
     def heartbeat(self) -> None:
         self.send("HEARTBEAT")
 
     def send(self, command: str) -> None:
-        self.ser.write((command + "\n").encode("ascii"))
+        payload = (command + "\n").encode("ascii")
+        if self.ser.write(payload) != len(payload):
+            raise OSError("incomplete serial command write")
 
     def close(self) -> None:
         self.ser.close()

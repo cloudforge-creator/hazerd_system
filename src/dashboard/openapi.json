@@ -281,7 +281,7 @@
         "security": [],
         "responses": {
           "200": {
-            "description": "Runner not known to have crashed; if present, it is alive.",
+            "description": "Runner not known to have crashed; if present, it is alive and not stalled.",
             "headers": {
               "X-API-Version": {
                 "$ref": "#/components/headers/ApiVersion"
@@ -296,7 +296,7 @@
             }
           },
           "503": {
-            "description": "Runner crashed or stopped.",
+            "description": "Runner crashed, stopped or stalled.",
             "headers": {
               "X-API-Version": {
                 "$ref": "#/components/headers/ApiVersion"
@@ -652,9 +652,11 @@
             "type": "string",
             "enum": [
               "SHUT DOWN (latched)",
-              "POWERED"
+              "POWERED",
+              "UNKNOWN",
+              "SHUTDOWN PENDING (latched)"
             ],
-            "description": "Responder's software latch state, not measured relay state."
+            "description": "Software command acceptance and latch intent only; never measured physical relay state."
           },
           "buzzer": {
             "type": "string",
@@ -706,6 +708,78 @@
               "null"
             ],
             "description": "Seconds since reading; simulation always reports zero, null before a reading."
+          },
+          "safety": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "relay_command": {
+                "type": "string",
+                "enum": [
+                  "unknown",
+                  "arm_accepted",
+                  "shutdown_pending",
+                  "shutdown_accepted"
+                ]
+              },
+              "shutdown_latched": {
+                "type": "boolean"
+              },
+              "physical_feedback": {
+                "type": "boolean",
+                "const": false
+              },
+              "reset_eligible": {
+                "type": "boolean"
+              },
+              "monitoring_fresh": {
+                "type": "boolean"
+              },
+              "response_errors": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "last_response_error": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "action": {
+                        "type": "string"
+                      },
+                      "error": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "error"
+                    ]
+                  }
+                ]
+              },
+              "runner_stalled": {
+                "type": "boolean"
+              },
+              "transport_inhibited": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "relay_command",
+              "shutdown_latched",
+              "physical_feedback",
+              "reset_eligible",
+              "monitoring_fresh",
+              "response_errors",
+              "last_response_error",
+              "runner_stalled",
+              "transport_inhibited"
+            ]
           }
         },
         "required": [
@@ -728,7 +802,8 @@
           "crashed",
           "runner_alive",
           "reading",
-          "reading_age_s"
+          "reading_age_s",
+          "safety"
         ]
       },
       "HistoryRow": {

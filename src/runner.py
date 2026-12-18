@@ -16,6 +16,7 @@ class LiveState:
         self.reading = self.decision = None
         self.executed = []
         self.started = time.time()
+        self.last_progress = time.monotonic()
         self.steps = self.errors = 0
         self.last_error = None
         self.crashed = False
@@ -24,6 +25,7 @@ class LiveState:
         with self.lock:
             self.reading, self.decision, self.executed = reading, decision, list(executed)
             self.steps += 1
+            self.last_progress = time.monotonic()
 
     def error(self, exc: Exception) -> None:
         with self.lock:
@@ -40,7 +42,12 @@ class Runner(threading.Thread):
         self._stop_evt = threading.Event()
 
     def run(self) -> None:
-        self.system.start()
+        try:
+            self.system.start()
+        except Exception as exc:
+            self.live.error(exc)
+            self._fail_safe()
+            return
         consecutive, last_prune = 0, time.time()
         while not self._stop_evt.is_set():
             t0 = time.time()
@@ -61,35 +68,39 @@ class Runner(threading.Thread):
             except Exception as exc:
                 consecutive += 1
                 self.live.error(exc)
-                self.system.storage.log_system("runner_error", f"{exc.__class__.__name__}: {exc}")
+                self._shutdown_attempt(force=True)
+                self._log("runner_error", f"{exc.__class__.__name__}: {exc}")
                 if consecutive >= MAX_CONSECUTIVE_ERRORS:
                     self._fail_safe()
                     return
             if self.pace:
                 self._stop_evt.wait(max(0.0, self.cycle - (time.time() - t0)))
 
-    def _fail_safe(self) -> None:
-        self.live.crashed = True
+    def _log(self, kind: str, detail: str) -> None:
         try:
-            self.system.responder.link.send("RELAY:0")
-            self.system.responder.relay_latched = True
-            self.system.storage.log_system(
-                "relay_shutdown_sent",
-                "RELAY:0 serial write completed; firmware acknowledgement not available",
-            )
+            self.system.storage.log_system(kind, detail)
         except Exception as exc:
             self.live.error(exc)
-            try:
-                self.system.storage.log_system(
-                    "relay_shutdown_failed",
-                    f"RELAY:0 command could not be sent: {exc.__class__.__name__}: {exc}",
-                )
-            except Exception:
-                pass
-        try:
-            self.system.storage.log_system("runner_crashed", "monitoring stopped; relay shutdown command attempted")
-        except Exception:
-            pass
+
+    def stalled(self) -> bool:
+        # Health observation, not an independent actuator or safety watchdog.
+        with self.live.lock:
+            progress = self.live.last_progress
+        return time.monotonic() - progress > max(5.0, 4 * self.cycle)
+
+    def _shutdown_attempt(self, *, force: bool = False) -> None:
+        if self.system.fail_safe(force=force):
+            self._log("relay_shutdown_sent",
+                      "RELAY:0 accepted by adapter; firmware acknowledgement not available")
+        else:
+            self.live.error(RuntimeError("shutdown command not accepted"))
+            self._log("relay_shutdown_failed", "RELAY:0 was not accepted; shutdown intent remains latched")
+
+    def _fail_safe(self) -> None:
+        with self.live.lock:
+            self.live.crashed = True
+        self._shutdown_attempt(force=True)
+        self._log("runner_crashed", "monitoring stopped; relay shutdown command attempted")
 
     def stop(self) -> None:
         self._stop_evt.set()

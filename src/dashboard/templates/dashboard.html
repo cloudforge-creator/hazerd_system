@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<div id="crash-banner" class="flash error hidden">MONITORING STOPPED. The relay was shut down as a fail-safe. Check the sensor link and restart.</div>
+<div id="crash-banner" class="flash error hidden">MONITORING STOPPED OR STALLED. Physical relay state is unknown. Check the sensor link and monitoring service.</div>
 <div class="grid">
   <section class="card">
     <h2>Hazard status</h2>
@@ -25,13 +25,15 @@
   <section class="card">
     <h2>Response</h2>
     <dl>
-      <dt>Machine relay</dt><dd id="relay">–</dd>
-      <dt>Buzzer</dt><dd id="buzzer">–</dd>
+      <dt>Relay command (not feedback)</dt><dd id="relay">–</dd>
+      <dt>Buzzer command</dt><dd id="buzzer">–</dd>
+      <dt>Reset eligibility</dt><dd id="reset-eligibility">–</dd>
+      <dt>Response errors</dt><dd id="response-errors">–</dd>
     </dl>
     {% if session.role == 'admin' %}
     <form method="post" action="{{ url_for('reset_latch') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit">Re-arm machine (only when SAFE)</button>
+      <button type="submit">Request re-arm (fresh SAFE cycle)</button>
     </form>
     {% else %}<p class="muted">Re-arming requires the admin role.</p>{% endif %}
   </section>
@@ -41,6 +43,7 @@
       <dt>Mode</dt><dd id="mode">–</dd>
       <dt>Uptime (s)</dt><dd id="uptime">–</dd>
       <dt>Cycles / errors</dt><dd id="steps">–</dd>
+      <dt>Fresh completed cycle</dt><dd id="fresh-cycle">–</dd>
       <dt>Last reading age (s)</dt><dd id="age">–</dd>
       <dt>Last error</dt><dd id="lasterr">–</dd>
       <dt>AI</dt><dd id="ai">–</dd>
