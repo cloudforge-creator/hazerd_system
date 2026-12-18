@@ -16,7 +16,7 @@ from src.simulator import SimulatedSensorReader
 from src.storage import Storage
 from src.users import UserStore
 
-cv2 = pytest.importorskip("cv2")
+import cv2
 
 
 def png_bytes(color=(10, 20, 30), size=(48, 64)):
@@ -76,9 +76,12 @@ def env(tmp_path):
     app = create_app(system, live, users, "test-secret", runtime_config_path=str(tmp_path / "rc.json"), hub=hub,
                      monitor=StubMonitor(), people=people, face_engine=engine, zones=zones, notifier=notifier,
                      notify_notes=["telegram enabled"], ingest=ingest, device_key="dev-key-123")
-    yield {"app": app, "system": system, "hub": hub, "people": people, "engine": engine, "zones": zones, "ingest": ingest,
-           "notifier": notifier, "users": users, "storage": system.storage}
-    hub.stop()
+    try:
+        yield {"app": app, "system": system, "hub": hub, "people": people, "engine": engine, "zones": zones, "ingest": ingest,
+               "notifier": notifier, "users": users, "storage": system.storage}
+    finally:
+        hub.stop()
+        system.storage.close()
 
 
 def token(client, url="/login"):

@@ -12,7 +12,7 @@ from src.simulator import SimulatedSensorReader
 from src.storage import Storage
 from src.users import UserStore
 
-flask = pytest.importorskip("flask")
+import flask
 from src.dashboard import create_app  # noqa: E402
 
 
@@ -22,12 +22,6 @@ class Clock:
 
     def __call__(self):
         return self.t
-
-
-@pytest.fixture(autouse=True)
-def restore_config():
-    yield
-    runtime_config.reset_to_defaults()
 
 
 @pytest.fixture
@@ -45,8 +39,12 @@ def env(tmp_path):
     users.create("viewer1", "viewer-pass-1", "viewer")
     clock = Clock()
     app = create_app(system, live, users, "test-secret", runtime_config_path=str(tmp_path / "rc.json"), clock=clock)
-    return {"app": app, "system": system, "live": live, "users": users, "sent": sent, "clock": clock,
-            "rc": tmp_path / "rc.json"}
+    try:
+        yield {"app": app, "system": system, "live": live, "users": users, "sent": sent, "clock": clock,
+               "rc": tmp_path / "rc.json"}
+    finally:
+        system.stop()
+        system.storage.close()
 
 
 def token(client, url="/login"):

@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS users(
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL CHECK(role IN ('admin','viewer')),
   disabled INTEGER NOT NULL DEFAULT 0,
+  auth_epoch INTEGER NOT NULL DEFAULT 0,
   created_ts REAL);
 """
 TABLES = {"sensor_readings", "hazard_events", "alerts", "system_events", "users", "personnel", "face_embeddings",
@@ -49,7 +50,19 @@ class Storage:
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         with self.lock:
-            self.db.executescript(SCHEMA)
+            try:
+                self.db.executescript(SCHEMA)
+                # Existing databases predate the account revision. Serialize
+                # the additive migration across processes, and either commit
+                # the entire schema change or roll it back.
+                with self.db:
+                    self.db.execute("BEGIN IMMEDIATE")
+                    columns = {row["name"] for row in self.db.execute("PRAGMA table_info(users)")}
+                    if "auth_epoch" not in columns:
+                        self.db.execute("ALTER TABLE users ADD COLUMN auth_epoch INTEGER NOT NULL DEFAULT 0")
+            except Exception:
+                self.db.close()
+                raise
 
     # -- generic helpers (used by UserStore too) --
     def execute(self, sql: str, args=()):

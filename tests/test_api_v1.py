@@ -56,6 +56,8 @@ def env(tmp_path):
     live = LiveState(mode="SIMULATION (contract test)", ai=["rules only"])
     ingest = QueueSensorReader(timeout=0.01, clock=lambda: 1234.0)
     users = UserStore(storage)
+    users.create("test-viewer", "viewer-test-pass", "viewer")
+    users.create("test-admin", "admin-test-pass", "admin")
     runner = SimpleNamespace(is_alive=lambda: True)
 
     def app(**kwargs):
@@ -68,15 +70,21 @@ def env(tmp_path):
 
     yield SimpleNamespace(app=app, live=live, system=system, storage=storage,
                           ingest=ingest, runner=runner)
+    system.stop()
     storage.close()
 
 
 def signed_in(app, role="viewer"):
     client = app.test_client()
-    # Login mechanics are tested independently in test_dashboard.py.
-    # Isolate the selected role and the API contract from password hashing.
+    # Authenticate against a real fixture account; set a deterministic CSRF
+    # token afterward for the contract test's form assertions.
+    username, password = ("test-admin", "admin-test-pass") if role == "admin" else ("test-viewer", "viewer-test-pass")
     with client.session_transaction() as session:
-        session.update(user="test-user", role=role, csrf="valid-test-csrf")
+        session["csrf"] = "valid-test-csrf"
+    assert client.post("/login", data={"username": username, "password": password,
+                                      "csrf_token": "valid-test-csrf"}).status_code == 302
+    with client.session_transaction() as session:
+        session["csrf"] = "valid-test-csrf"
     return client
 
 

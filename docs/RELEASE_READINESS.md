@@ -36,6 +36,23 @@ timing budgets, and open hardware/protocol limitations. This is not fault
 tolerance certification or independent electrical validation. Hosted CI is
 separate.
 
+## Phase 5 testing and security verification (18 December 2026)
+
+The core test tier passed **349 selected tests** (0 failed, 0 skipped), with
+80.22% combined statement/branch coverage against a configured 75% floor.
+A separately executed CPU TensorFlow tier passed **5/5** after correcting the
+Keras/NumPy model-save compatibility issue; 354 unique local cases passed.
+Seven slow synthetic training/evaluation cases and two Chromium tests were
+not locally executed. Browser tests were collected but Chromium download
+failed in the local environment. The actual Python 3.10, Chromium and all-tier
+hosted results are pending. CI is configured for both Python 3.10/3.12, dedicated
+browser/CPU TensorFlow jobs and a nonempty zero-skips JUnit gate.
+Account permissions are checked on protected requests; auth_epoch migration
+preserves existing users and invalidates superseded sessions. The eight replay
+input/report digests remain unchanged. See [Phase 5 guide](PHASE5_TESTING_LEARNING.md)
+and [machine-readable evidence](../evaluation/software-test-evidence.json).
+No real-device accuracy, hardware, field trial or certification is established.
+
 ## Newer hosted verification (13 December 2026)
 
 [Software CI run 49145145422](https://github.com/cloudforge-creator/hazerd_system/actions/runs/49145145422) for commit `1a2968b` completed successfully. Job logs report **118 passed, 3 skipped** for Python tests in the core hosted environment. Arduino Uno firmware compilation, deterministic synthetic training, **full C1–C5 execution** and report upload also succeeded; the PR smoke step was skipped on this push as designed. This is a different environment from the November local 170-test record. The uploaded report is separate from the committed November artifact; its numeric results are not reproduced here, and successful CI execution does not establish that each acceptance target is satisfied. Live hardware, optional camera accuracy and real notification delivery remain outside this evidence.

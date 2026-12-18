@@ -13,6 +13,7 @@ import secrets
 import time
 from datetime import timedelta
 from functools import wraps
+from urllib.parse import unquote
 
 from flask import (Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for)
 
@@ -79,10 +80,15 @@ def create_app(system, live, users, secret_key: str, runner=None,
     def login_required(fn):
         @wraps(fn)
         def wrapper(*a, **k):
-            if "user" not in session:
+            username, tag = session.get("user"), session.get("auth_tag")
+            identity = users.session_identity(username, secret_key) if isinstance(username, str) else None
+            if (identity is None or not isinstance(tag, str)
+                    or not hmac.compare_digest(tag.encode(), identity["session_tag"].encode())):
+                session.clear()
                 if is_api():
                     return jsonify(error="authentication required"), 401
                 return redirect(url_for("login", next=request.path))
+            session["role"] = identity["role"]
             return fn(*a, **k)
         return wrapper
 
@@ -104,7 +110,8 @@ def create_app(system, live, users, secret_key: str, runner=None,
         if (request.method == "POST" and request.endpoint != "api_ingest"
                 and not (is_versioned_api() and request.routing_exception is not None)):
             sent = request.form.get("csrf_token", "")
-            if not sent or not hmac.compare_digest(sent, session.get("csrf", "")):
+            expected = session.get("csrf", "")
+            if not sent or not isinstance(expected, str) or not hmac.compare_digest(sent.encode(), expected.encode()):
                 abort(400, "CSRF token missing or invalid")
 
     @app.after_request
@@ -140,7 +147,7 @@ def create_app(system, live, users, secret_key: str, runner=None,
             if locked_until > clock():
                 return render_template("login.html", no_users=no_users,
                                        error="Too many failed attempts. Try again in a minute."), 429
-            user = users.verify(request.form.get("username", ""), request.form.get("password", ""))
+            user = users.verify(request.form.get("username", ""), request.form.get("password", ""), session_secret=secret_key)
             if user is None:
                 fails += 1
                 attempts[ip] = [fails, clock() + LOCK_SECONDS if fails >= LOCK_AFTER else 0.0]
@@ -151,10 +158,12 @@ def create_app(system, live, users, secret_key: str, runner=None,
             attempts.pop(ip, None)
             session.clear()
             session.permanent = True
-            session.update(user=user["username"], role=user["role"], csrf=secrets.token_hex(16))
+            session.update(user=user["username"], role=user["role"], auth_tag=user["session_tag"], csrf=secrets.token_hex(16))
             storage.log_system("login", f"user={user['username']} role={user['role']}")
             nxt = request.args.get("next", "/")
-            if not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt:
+            decoded = unquote(nxt)
+            if (not nxt.startswith("/") or decoded.startswith("//") or "\\" in decoded
+                    or any(ord(ch) < 32 or ord(ch) == 127 for ch in decoded)):
                 nxt = "/"
             return redirect(nxt)
         return render_template("login.html", no_users=no_users, error=None)

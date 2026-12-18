@@ -61,6 +61,7 @@ def trained(tmp_path_factory):
     return str(out), metrics
 
 
+@pytest.mark.slow
 def test_training_writes_artifacts_and_reasonable_metrics(trained):
     out, m = trained
     import os
@@ -91,6 +92,7 @@ def test_ml_signals_disabled_when_models_missing(tmp_path):
     assert ml(reading(0)) == Signals()
 
 
+@pytest.mark.slow
 def test_ml_signals_reject_invalid_readings(trained):
     ml = MLSignals(trained[0])
     assert ml.enabled
@@ -111,12 +113,14 @@ def run_system(models, scenario, seconds):
     return system, sent
 
 
+@pytest.mark.slow
 def test_end_to_end_normal_with_ml_has_no_false_alarm(trained):
     system, sent = run_system(trained[0], "normal", 150)
     assert system.storage.count("alerts") == 0 and "RELAY:0" not in sent
 
 
 @pytest.mark.parametrize("scenario,seconds", [("gas_leak", 70), ("fire", 45), ("overheat", 90)])
+@pytest.mark.slow
 def test_end_to_end_hazards_still_shut_down_with_ml(trained, scenario, seconds):
     system, sent = run_system(trained[0], scenario, seconds)
     assert system.last_decision.level == Level.CRITICAL and "RELAY:0" in sent

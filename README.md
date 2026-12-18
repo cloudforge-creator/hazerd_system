@@ -3,7 +3,7 @@
 **BS Software Engineering Final Year Project | NUML Faisalabad Campus**
 
 [![Software CI](https://github.com/cloudforge-creator/hazerd_system/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cloudforge-creator/hazerd_system/actions/workflows/ci.yml)
-![Python 3.10](https://img.shields.io/badge/Python-3.10-blue)
+![Python 3.10 and 3.12](https://img.shields.io/badge/Python-3.10%20%7C%203.12-blue)
 ![Scope](https://img.shields.io/badge/Scope-Software%20prototype-orange)
 
 A software-first industrial hazard-monitoring prototype that combines simulated or incoming sensor readings, machine-learning risk estimation, optional camera-based fire detection, early-warning forecasting, local response commands, persistent event records and an authenticated web dashboard.
@@ -354,11 +354,15 @@ The [source-file reference](docs/ARCHITECTURE.md#source-file-reference) maps ind
 ## Testing and CI/CD
 
 ```powershell
-python -m compileall -q src ml tests
-python -m pytest -q
+python -m pip install -r requirements-test.txt
+python -m compileall -q src ml tests scripts
+python -m pytest -q --junitxml=test-results/core.xml --cov=src --cov-branch --cov-report=term --cov-fail-under=75
+python -m scripts.check_test_report test-results/core.xml
 python -m evaluation.run_all --quick
 python -m evaluation.run_all --seed 2026
 ```
+
+The default pytest selection runs all core tests (including slower synthetic training/evaluation) and explicitly deselects the separate TensorFlow and browser tiers. CI runs those tiers in dedicated mandatory jobs; it fails on missing/empty reports, failed cases, or skipped cases. The core jobs use Python 3.10 and 3.12 and a 75% initial statement/branch coverage floor. See [Phase 5 testing and security learning](docs/PHASE5_TESTING_LEARNING.md) for dependency profiles, browser setup, coverage scope and local verification limitations.
 
 A full evaluation may take significant time. It writes `evaluation/results/REPORT.md` and `results.json` by default. Quick runs are smoke evidence, not full acceptance. The committed, dated [full report](evaluation/ci-results/REPORT.md) and [machine-readable results](evaluation/ci-results/results.json) are the **12 November 2026 local snapshot** (400 synthetic scenario runs per configuration, seed 2026). Results below are from that snapshot, not newly measured here.
 
@@ -375,15 +379,23 @@ A full evaluation may take significant time. It writes `evaluation/results/REPOR
 
 C5 rule-plus-ML evaluation: accelerated one-hour soak projected Python heap growth 1.02 MB/day (target ≤ 10), zero soak errors, dashboard p95 91.479 ms under 10 simulated concurrent clients (target ≤ 250), zero HTTP errors and zero stress exceptions. These machine-specific indicators are not physical capacity or long-term production guarantees. C4 includes 4 false shutdown commands among 11 clean gas-leak runs even though the overall clean-run rate passed. C1/C2/C4 labels are synthetic and threshold-dependent; C4 counts software commands.
 
+### Phase 5 local verification
+
+On Python 3.12.16, 349 selected core cases and five CPU TensorFlow integration
+cases passed (354 unique tests, zero failures/skips in the final local runs).
+Combined application coverage: 80.22%. Seven slower cases and two Chromium
+browser cases were not locally executed; the browser download failed. Hosted
+Python 3.10 and browser checks remain separate. See [test evidence](evaluation/software-test-evidence.json).
+
 ### Verified CI history
 
 - [13 Dec 2026, workflow run 49145145422](https://github.com/cloudforge-creator/hazerd_system/actions/runs/49145145422) on `1a2968b`: **118 passed, 3 skipped** (core CI Python log); Uno firmware compilation passed; deterministic ML training and **full** C1–C5 execution passed as CI jobs, and the report artifact was uploaded. A successful execution does not mean all threshold criteria passed. December numerical metrics are not asserted without examining the report artifact.
 - Historical local run (13 Nov 2026): 170 tests reported passed in the project environment, not a new measurement or the hosted core-environment count. Earlier [PR CI run 43183400240](https://github.com/cloudforge-creator/hazerd_system/actions/runs/43183400240) ran quick evaluation only.
-- [Software CI workflow](.github/workflows/ci.yml): on main pushes, pull requests and manual dispatch; core Python compile/test, Arduino Uno AVR compile, deterministic ML training; PR quick evaluation, push/manual full evaluation; artifacts uploaded. ESP32 board behavior, optional camera/model runtime, provider delivery and physical relay behavior are separate validation work.
+- [Software CI workflow](.github/workflows/ci.yml): on main pushes, pull requests and manual dispatch; core Python compile/test on 3.10 and 3.12, Chromium workflow testing, CPU TensorFlow integration, strict JUnit/coverage quality gates, Arduino Uno AVR compilation and deterministic ML training; PR quick evaluation, push/manual full evaluation; artifacts uploaded. ESP32 board behavior, real camera performance, provider delivery and physical relay behavior still require separate validation.
 
 ## Security and reliability
 
-- Password hashing, no default account, viewer/admin role checks, CSRF validation for browser POSTs, login lockout (5 failures / 60 s), HttpOnly/SameSite cookies and security headers.
+- Password hashing, no default account, viewer/admin role checks against current account state, opaque session revision invalidated on account changes, CSRF validation for browser POSTs, login lockout (5 failures / 60 s), HttpOnly/SameSite cookies and security headers.
 - Default dashboard bind is localhost over plain HTTP. Nonlocal exposure requires appropriate authentication, TLS/reverse-proxy/VPN configuration and review. Do not expose a prototype directly to the Internet.
 - Invalid, non-finite, missing and out-of-range sensor data becomes explicit faults; serial mode never silently switches to simulation. Valid remaining fields can still contribute evidence.
 - Guarded model fusion, debounced gas threshold, hysteresis, latched shutdown and authorized re-arm are software behaviors, not proof of field safety.
@@ -416,6 +428,7 @@ See the [release readiness checklist](docs/RELEASE_READINESS.md) for detail.
 | [Phase 2 API learning guide](docs/PHASE2_API_LEARNING.md) | Versioned routing, authentication, OpenAPI schemas and contract tests |
 | [Phase 3 replay learning guide](docs/PHASE3_REPLAY_LEARNING.md) | Seeded telemetry, virtual clock, frozen policy, offline replay and verification |
 | [Phase 4 fault recovery learning guide](docs/PHASE4_SAFETY_LEARNING.md) | Shutdown prioritization, stale-input guard, startup/manual reset, heartbeat and fault injection |
+| [Phase 5 testing learning guide](docs/PHASE5_TESTING_LEARNING.md) | Multi-version CI, coverage, generated properties, browser automation, current-state authorization |
 | [API and database](docs/API_AND_DATABASE.md) | All routes, request/response contract, SQLite schema and retention |
 | [Deployment](docs/DEPLOY.md) | Modes, local setup, access and backups |
 | [Notifications](docs/NOTIFICATIONS.md) | Gmail, WhatsApp, both channels and independent tests |
