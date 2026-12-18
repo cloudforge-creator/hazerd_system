@@ -54,7 +54,9 @@ def validate(reading: Reading) -> list[str]:
 
 
 def _to_integer(value: Optional[float]) -> Optional[int]:
-    if value is None or not value.is_integer():
+    # SQLite INTEGER is signed 64-bit. Keep an unrepresentable integer as
+    # missing/faulty instead of letting persistence terminate a monitoring cycle.
+    if value is None or not value.is_integer() or not -(2**63) <= value < 2**63:
         return None
     return int(value)
 
@@ -75,9 +77,9 @@ def build_reading(fields: dict, source: str, timestamp: Optional[float] = None) 
     )
     reading.faults = validate(reading)
     if gas is not None and gas_int is None:
-        reading.faults.append("gas_raw:not_integer")
+        reading.faults.append("gas_raw:out_of_range" if gas.is_integer() else "gas_raw:not_integer")
     if flame is not None and flame_int is None:
-        reading.faults.append("flame:not_integer")
+        reading.faults.append("flame:out_of_range" if flame.is_integer() else "flame:not_integer")
     return reading
 
 

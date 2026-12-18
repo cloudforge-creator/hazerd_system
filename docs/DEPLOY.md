@@ -24,7 +24,7 @@ Optional camera/face features: `python -m pip install -r requirements-ml.txt` an
 ## Device modes (planned/supervised hardware validation only)
 
 - The Uno interface uses `--port COM3` (replace with the existing port); serial reader sends HEARTBEAT on valid readings and the firmware source checks a 2.5-second timeout. The firmware is compiled in CI, not uploaded or electrically tested.
-- The ESP32 interface uses `--http-ingest --dashboard` and a separately generated random `HAZARD_DEVICE_KEY` of at least 16 characters. The firmware uses the same key to POST to `/api/ingest`; commands arrive with replies and are not confirmed actuator state. The ESP32 sketch is not validated on a board.
+- The ESP32 interface uses `--http-ingest --dashboard` and a separately generated random `HAZARD_DEVICE_KEY` of at least 16 characters. The existing firmware uses the same key to POST to `/api/ingest`; the shared versioned endpoint `/api/v1/ingest` is available for new clients; commands arrive with replies and are not confirmed actuator state. The ESP32 sketch is not validated on a board.
 - Device input must not share a production machine or actuate real loads until supervised validation and separate safety controls are established. Hardware mode does not fall back to the simulator. See [hardware planning](HARDWARE.md) for scope and [device API](API_AND_DATABASE.md#device-ingestion) for protocol.
 
 ## Notifications
@@ -47,7 +47,7 @@ See [independent Gmail, WhatsApp, both and other channels](NOTIFICATIONS.md). Fo
 - [ ] Start gas-leak, overheat or fire simulation separately; observe warning/critical transitions, software shutdown latch and events. Do not trigger real messages or physical loads.
 - [ ] Show alert acknowledgment, viewer/admin permissions, logs and config validation using the UI. Re-arm only once SAFE.
 - [ ] Optionally show live camera or consented recorded footage and explain CNN corroboration and research LSTM boundary; face recognition requires consent.
-- [ ] Open `/api/status` and history while signed in; inspect the demo SQLite file read-only.
+- [ ] Open `/api/v1/status` and `/api/v1/history?n=10` while signed in; inspect the demo SQLite file read-only.
 - [ ] Present the dated evaluation results, failed C2 target, model limitations and software-only scope. Do not describe CI compile as physical testing.
 - [ ] Capture genuine screenshots of this demonstration if needed for a report; avoid exposing faces, names, credentials or private alerts. No fabricated screenshots are supplied.
 

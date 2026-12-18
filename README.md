@@ -251,17 +251,20 @@ The dashboard includes a live risk overview, sensor/history charts, alert acknow
 | Viewer | Monitor status, alerts, logs, read settings, camera and personnel pages |
 | Admin | Viewer operations plus alert acknowledgment, threshold edits, reset, user management, zone/personnel administration and notification tests |
 
-| Key endpoint | Purpose |
-|---|---|
-| `GET /api/status` | Live decision, current reading, AI status, software relay/buzzer and runner health |
-| `GET /api/history?n=120` | Recent sensor readings |
-| `GET /api/alerts?active=1` | Active alerts; omit filter for recent alerts |
-| `GET /api/people` | Personnel/camera status |
-| `GET /camera/stream` | MJPEG video (when enabled) |
-| `GET /healthz` | Runner health; HTTP 200 or 503 |
-| `POST /api/ingest` | Device readings authenticated with bearer key (enabled HTTP mode only) |
+| Version 1 endpoint (preferred for new clients) | Legacy route (still supported) | Purpose |
+|---|---|---|
+| `GET /api/v1/status` | `GET /api/status` | Live decision, reading, AI status, software relay/buzzer and runner health |
+| `GET /api/v1/history?n=120` | `GET /api/history?n=120` | Recent sensor readings |
+| `GET /api/v1/alerts?active=1` | `GET /api/alerts?active=1` | Active alerts; omit filter for recent alerts |
+| `GET /api/v1/people` | `GET /api/people` | Personnel/camera status |
+| `GET /api/v1/health` | `GET /healthz` | Runner health; HTTP 200 or 503 |
+| `POST /api/v1/ingest` | `POST /api/ingest` | Device readings authenticated with bearer key (enabled HTTP mode only) |
+| `GET /api/v1/openapi.json` | — | Public static OpenAPI 3.1 contract, no runtime or secret data |
+| — | `GET /camera/stream` | MJPEG video (when enabled); signed-in browser session |
 
-Browser JSON endpoints use an authenticated session, while the health check is public locally and device ingestion uses its own key. [API and database reference](docs/API_AND_DATABASE.md) lists every implemented application route, methods, authentication, parameters, representative payloads and data schema. Dashboard screenshots are not included because no fresh browser/camera run has been captured; use an actual local demo rather than fabricated images.
+Both versions share the same view functions in [dashboard/api.py](src/dashboard/api.py). Browser JSON endpoints use an authenticated session, health and the static specification are public locally, and ingestion requires its own device key. Existing dashboard and ESP32 clients retain their original URLs; administration and control remain CSRF-protected browser actions. Version 1 responses identify the major version with `X-API-Version: 1`.
+
+Open the [OpenAPI contract](src/dashboard/openapi.json) or, with a local dashboard running, visit `http://127.0.0.1:5000/api/v1/openapi.json`; test using `python -m pytest -q tests/test_api_v1.py`. See the [Phase 2 learning guide](docs/PHASE2_API_LEARNING.md) and [API and database reference](docs/API_AND_DATABASE.md) for endpoint behavior, authentication, contract tests and SQLite schema. Dashboard screenshots are not included because no fresh browser/camera run has been captured; use an actual local demo rather than fabricated images.
 
 ## Database and persistence
 
@@ -394,6 +397,7 @@ See the [release readiness checklist](docs/RELEASE_READINESS.md) for detail.
 |---|---|
 | [Architecture](docs/ARCHITECTURE.md) | Flow, component responsibilities, scoring and source-file map |
 | [Phase 1 architecture learning guide](docs/PHASE1_ARCHITECTURE_LEARNING.md) | Typed policy snapshots, adapters, dependency injection and regression evidence |
+| [Phase 2 API learning guide](docs/PHASE2_API_LEARNING.md) | Versioned routing, authentication, OpenAPI schemas and contract tests |
 | [API and database](docs/API_AND_DATABASE.md) | All routes, request/response contract, SQLite schema and retention |
 | [Deployment](docs/DEPLOY.md) | Modes, local setup, access and backups |
 | [Notifications](docs/NOTIFICATIONS.md) | Gmail, WhatsApp, both channels and independent tests |

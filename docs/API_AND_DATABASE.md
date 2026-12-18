@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · [Architecture](ARCHITECTURE.md) · [Deployment](DEPLOY.md)
 
-Source of truth: [src/dashboard/__init__.py](../src/dashboard/__init__.py), [src/dashboard/extra.py](../src/dashboard/extra.py), [src/storage.py](../src/storage.py), [src/users.py](../src/users.py) and [src/personnel/registry.py](../src/personnel/registry.py).
+Source of truth: [src/dashboard/__init__.py](../src/dashboard/__init__.py), [src/dashboard/extra.py](../src/dashboard/extra.py), [src/dashboard/api.py](../src/dashboard/api.py), [OpenAPI JSON](../src/dashboard/openapi.json), [src/storage.py](../src/storage.py), [src/users.py](../src/users.py) and [src/personnel/registry.py](../src/personnel/registry.py).
 
 Examples below are illustrative payloads, not live measurements. The default local base URL is `http://127.0.0.1:5000`. Start with `python -m src.main --sim --scenario normal --dashboard --no-notify` after creating an administrator.
 
@@ -12,22 +12,25 @@ Examples below are illustrative payloads, not live measurements. The default loc
 - Protected API requests without a session return HTTP 401 JSON; protected HTML routes redirect to login.
 - Admin-only routes enforce the role; unauthorized HTML actions return 403.
 - All browser POSTs, including login/logout, require the CSRF token supplied by the application's rendered form. Missing/invalid tokens return 400. Perform writes through the UI instead of copying a session/token into a script.
-- The device ingestion endpoint is the sole CSRF exception. It checks a separate bearer key using constant-time comparison; user session roles do not authorize it.
+- Both URLs for the device ingestion view are the only CSRF-exempt write route. The view checks a separate bearer key using constant-time comparison; user session roles do not authorize it. Versioned requests with no matched route keep their 404/405 response and cannot mutate anything.
 - Flask form actions normally redirect and provide flash feedback, not a JSON success schema. Some routes are unavailable when optional modules are off.
-- The health endpoint reflects runner health, not a calibrated sensor/actuator test. A 200 response does not certify hazard safety or physical output state.
+- Version 1 replies carry `X-API-Version: 1`; framework-generated errors on the v1 path use JSON `{"error":"..."}`, with original HTTP status and Allow headers retained. The health endpoint reflects runner health, not a calibrated sensor/actuator test. A 200 response does not certify hazard safety or physical output state.
 - Dashboard access is plain HTTP on localhost by default. Use appropriate TLS and network controls before any remote exposure; never treat a device key as a replacement for TLS.
 
 ## Read-only JSON and camera endpoints
 
-| Method and path | Access | Parameters | Response |
-|---|---|---|---|
-| `GET /api/status` | Signed-in | None | Object: latest decision, reading, software actions/state, AI status, runner health |
-| `GET /api/history` | Signed-in | `n` defaults 120, clamped 1–1000 | Recent SQLite sensor rows, chronological order within returned set |
-| `GET /api/alerts` | Signed-in | `active=1` filters to ACTIVE | Up to 100 recent alerts, newest first |
-| `GET /api/people` | Signed-in | None | `people` array, `monitor` status (or null), `camera` status (or null) |
-| `GET /healthz` | Unauthenticated | None | `{"status":"ok"}` / 200, or `{"status":"degraded"}` / 503 |
-| `GET /camera/stream` | Signed-in | None | MJPEG multipart stream; 404 if no hub, 503 if viewer limit reached |
-| `GET /camera/snapshot.jpg` | Signed-in | None | Current JPEG; 503 if no frame |
+The versioned interface is documented in [OpenAPI 3.1 JSON](../src/dashboard/openapi.json) and served from `/api/v1/openapi.json`. It has specification version 1.0.0 and URL major version 1. The legacy paths remain functional, with no scheduled removal; existing browser scripts and firmware still use them. Camera streaming and administrative form routes are not part of the v1 JSON contract.
+
+| Version 1 method/path | Legacy route | Access | Parameters | Response |
+|---|---|---|---|---|
+| `GET /api/v1/status` | `GET /api/status` | Signed-in | None | Latest decision, reading, software actions/state, AI notes, runner health |
+| `GET /api/v1/history` | `GET /api/history` | Signed-in | `n` defaults 120, clamped 1–1000 | Recent SQLite sensor rows, chronological order within returned set |
+| `GET /api/v1/alerts` | `GET /api/alerts` | Signed-in | `active=1` filters to ACTIVE | Up to 100 recent alerts, newest first |
+| `GET /api/v1/people` | `GET /api/people` | Signed-in | None | `people` array, `monitor` status (or null), `camera` status (or null) |
+| `GET /api/v1/health` | `GET /healthz` | Unauthenticated | None | `{"status":"ok"}` / 200, or `{"status":"degraded"}` / 503 |
+| `GET /api/v1/openapi.json` | — | Unauthenticated | None | Static OpenAPI contract; no system/secret data |
+| — | `GET /camera/stream` | Signed-in | None | MJPEG multipart stream; 404 if no hub, 503 if viewer limit reached |
+| — | `GET /camera/snapshot.jpg` | Signed-in | None | Current JPEG; 503 if no frame |
 
 ### Status shape (representative, abridged)
 
@@ -67,7 +70,7 @@ Before the first completed cycle some decision/reading fields are null. AI statu
 
 History rows correspond to `sensor_readings` in the schema below and use Unix seconds for `ts`. Alert rows have `id`, `ts`, `level`, `message` and `status`; status is ACTIVE or ACKNOWLEDGED in normal application behavior. Alert acknowledgment is an application action; it does not clear the physical hazard or reset the latch.
 
-After signing in, the browser itself can open `/api/status`, `/api/history?n=10` and `/api/alerts?active=1`; sensitive responses should remain local/private. Use `curl.exe http://127.0.0.1:5000/healthz` for a session-free local health check.
+After signing in, the browser itself can open `/api/v1/status`, `/api/v1/history?n=10` and `/api/v1/alerts?active=1`; sensitive responses should remain local/private. Use `curl.exe http://127.0.0.1:5000/api/v1/health` for a session-free local health check.
 
 ## Device ingestion
 
@@ -75,12 +78,12 @@ After signing in, the browser itself can open `/api/status`, `/api/history?n=10`
 
 | Request property | Contract |
 |---|---|
-| Method / route | `POST /api/ingest` |
+| Method / route | `POST /api/v1/ingest`; legacy `POST /api/ingest` |
 | Header | `Authorization: Bearer <device-key>` |
 | Content type | `application/json` |
 | Body | Object containing only `gas`, `temp`, `hum`, `flame` keys (missing fields become faults) |
-| Value type | Numeric (not bool); canonical parser checks finiteness, integer requirements and range |
-| Payload size | 1024-byte check when Content-Length is present |
+| Value type | Numeric (not bool); canonical parser checks finiteness, integer requirements and range; integers outside SQLite representation become null + fault |
+| Payload size | Maximum 1024 bytes, checked on declared length and actual bounded WSGI stream read |
 | Result | `{"ok":true,"commands":[...]}` |
 | Error | 404 disabled; 401 wrong key; 413 oversized; 400 invalid object/unexpected keys/nonnumeric fields |
 
@@ -96,7 +99,7 @@ Example reply:
 {"ok":true,"commands":[]}
 ```
 
-Commands can include `RELAY:0`, `RELAY:1`, `BUZZER:0` or `BUZZER:1`. They are drained from the reader's software command buffer when a device posts, not acknowledged by a physical device. QueueSensorReader holds up to 50 readings in a bounded queue, evicts old queued data under load, and returns a link:no_data fault after its read timeout (default 2 seconds). The command deque holds at most 20 entries.
+A transport-level HTTP 200 means the sample was queued, even if sensor values have faults. It does not confirm a completed decision, persistence or physical action. Invalid JSON, unknown keys and nonnumeric fields are rejected before enqueuing. A rejected request does not drain the software command buffer. Commands can include `RELAY:0`, `RELAY:1`, `BUZZER:0` or `BUZZER:1`. They are drained from the reader's software command buffer when a device posts, not acknowledged by a physical device. QueueSensorReader holds up to 50 readings in a bounded queue, evicts old queued data under load, and returns a link:no_data fault after its read timeout (default 2 seconds). The command deque holds at most 20 entries.
 
 ## Browser pages and mutation routes
 
@@ -127,6 +130,8 @@ All POST operations below are CSRF-protected browser form submissions. Angle-bra
 | `POST /notifications/test` | Admin | Queue a test message only when provider configured; check logs and actual consenting recipient |
 
 The `/static/...` file route serves framework static assets. It is not a sensor/control API. The routes above reflect the current source, not legacy endpoints such as `/data` or `/reset_relay`.
+
+For the versioning design, client examples and contract-verification commands, see [Phase 2 learning guide](PHASE2_API_LEARNING.md).
 
 ## Database schema
 

@@ -12,7 +12,11 @@ The reliability changes have been merged into `main`. The current source/CI base
 
 ## Phase 1 architecture verification (18 December 2026)
 
-The typed configuration and structural interfaces change set was tested locally in a Python 3.12 source-only environment: 129 selected regressions passed with zero skips, ten source files passed mypy, Python compilation succeeded, and 1,440 deterministic pre/post decision records were byte-identical. See [Phase 1 learning guide](PHASE1_ARCHITECTURE_LEARNING.md) for the precise environment, commands and exclusions. This is not a full C1–C5 rerun, trained-model validation, hardware test or a new release-readiness rating. Hosted CI for this change set is separate evidence.
+The typed configuration and structural interfaces change set was tested locally in a Python 3.12 source-only environment: 129 selected regressions passed with zero skips, ten source files passed mypy, Python compilation succeeded, and 1,440 deterministic pre/post decision records were byte-identical. See [Phase 1 learning guide](PHASE1_ARCHITECTURE_LEARNING.md) for the precise environment, commands and exclusions. This is not a full C1–C5 rerun, trained-model validation, hardware test or a new release-readiness rating. Hosted [PR CI run 50249903154](https://github.com/cloudforge-creator/hazerd_system/actions/runs/50249903154) subsequently passed Python tests, Uno source compilation, deterministic synthetic training and the PR smoke evaluation (not full C1–C5). Phase 1 was merged in commit `6264417`. This does not establish new real-world hazard metrics.
+
+## Phase 2 API contract verification (18 December 2026)
+
+The versioned JSON routes and legacy aliases share common handlers and security checks. OpenAPI 3.1 and 36 contract tests cover route inventory, response schemas, authorization, invalid input, body limits, software command queue handling, and database-safe integer bounds. Local Python 3.12.16 verification passed 231 selected regressions (0 failures, 0 skips; 7 slower ML/evaluation cases deselected), and a real localhost Waitress simulation/login/API smoke test passed. See [Phase 2 learning guide](PHASE2_API_LEARNING.md) for reproduction, environment and exclusions. TensorFlow/deep-learning tests, full C1–C5 and real hardware were not run locally in this phase; this result is not a field-readiness assessment.
 
 ## Newer hosted verification (13 December 2026)
 

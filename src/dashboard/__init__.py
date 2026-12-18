@@ -17,7 +17,7 @@ from functools import wraps
 from flask import (Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for)
 
 from src import runtime_config
-from src.decision_engine import Level
+from src.dashboard.api import is_versioned_api, register_api
 
 LOCK_AFTER, LOCK_SECONDS = 5, 60
 
@@ -99,7 +99,10 @@ def create_app(system, live, users, secret_key: str, runner=None,
 
     @app.before_request
     def csrf_protect():
-        if request.method == "POST" and request.path != "/api/ingest":      # device endpoint uses a bearer key instead
+        # Only the actual device view uses a bearer key instead of CSRF.
+        # An unmatched v1 request cannot invoke a mutation; preserve its 404/405.
+        if (request.method == "POST" and request.endpoint != "api_ingest"
+                and not (is_versioned_api() and request.routing_exception is not None)):
             sent = request.form.get("csrf_token", "")
             if not sent or not hmac.compare_digest(sent, session.get("csrf", "")):
                 abort(400, "CSRF token missing or invalid")
@@ -126,29 +129,6 @@ def create_app(system, live, users, secret_key: str, runner=None,
     def notify_status() -> dict:
         return {"notes": list(notify_notes or []), "stats": dict(notifier.stats) if hasattr(notifier, "stats") else None,
                 "enabled": notifier is not None}
-
-    def snapshot() -> dict:
-        with live.lock:
-            r, d, ex = live.reading, live.decision, list(live.executed)
-            steps, errors, last_error, crashed = live.steps, live.errors, live.last_error, live.crashed
-        resp = system.responder
-        out = {"level": d.level.value if d else None, "score": d.score if d else None,
-               "predicted_score": d.predicted_score if d else None,
-               "early_warning": bool(d.early_warning) if d else False,
-               "degraded": bool(d.degraded) if d else False,
-               "reasons": list(d.reasons) if d else [], "actions": list(d.actions) if d else [],
-               "executed": ex, "mode": live.mode, "ai": live.ai,
-               "relay": "SHUT DOWN (latched)" if resp.relay_latched else "POWERED",
-               "buzzer": "ON" if resp.buzzer_on else "OFF",
-               "uptime_s": round(time.time() - live.started, 1), "steps": steps, "errors": errors,
-               "last_error": last_error, "crashed": crashed,
-               "runner_alive": bool(runner.is_alive()) if runner else None,
-               "reading": None, "reading_age_s": None}
-        if r:
-            out["reading"] = {"gas_raw": r.gas_raw, "temperature": r.temperature, "humidity": r.humidity,
-                              "flame": r.flame, "faults": list(r.faults), "source": r.source}
-            out["reading_age_s"] = round(max(0.0, time.time() - r.timestamp), 1) if r.source != "simulation" else 0.0
-        return out
 
     # ------------------------------------------------------------ auth
     @app.route("/login", methods=["GET", "POST"])
@@ -251,33 +231,14 @@ def create_app(system, live, users, secret_key: str, runner=None,
             flash(f"Refused: system is {system.engine.level.value}. Reset is only allowed when SAFE.", "error")
         return redirect(url_for("dashboard"))
 
-    # ------------------------------------------------------------ JSON API (read-only)
-    @app.route("/api/status")
-    @login_required
-    def api_status():
-        return jsonify(snapshot())
-
-    @app.route("/api/history")
-    @login_required
-    def api_history():
-        n = min(max(request.args.get("n", 120, type=int), 1), 1000)
-        return jsonify(list(reversed(storage.recent_readings(n))))
-
-    @app.route("/api/alerts")
-    @login_required
-    def api_alerts():
-        return jsonify(storage.recent_alerts(100, active_only=request.args.get("active") == "1"))
-
-    @app.route("/healthz")
-    def healthz():
-        ok = not live.crashed and (runner is None or runner.is_alive())
-        return jsonify(status="ok" if ok else "degraded"), (200 if ok else 503)
+    register_api(app, system, live, login_required, runner=runner, monitor=monitor,
+                 hub=hub, ingest=ingest, device_key=device_key)
 
     from types import SimpleNamespace
     from src.dashboard.extra import register
     register(app, SimpleNamespace(login_required=login_required, admin_required=admin_required, storage=storage,
                                   users=users, hub=hub, monitor=monitor, people=people, face_engine=face_engine,
-                                  zones=zones, notifier=notifier, ingest=ingest, device_key=device_key))
+                                  zones=zones, notifier=notifier))
     return app
 
 
