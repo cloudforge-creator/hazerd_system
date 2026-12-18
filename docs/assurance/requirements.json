@@ -1,0 +1,773 @@
+{
+  "schema_version": 1,
+  "scope": "academic software prototype; no physical safety certification",
+  "requirements": [
+    {
+      "id": "SW-001",
+      "category": "safety-software",
+      "requirement": "Reject malformed, nonfinite and unrepresentable sensor values; flag missing or out-of-range readings.",
+      "state": "test_linked",
+      "implementation": [
+        "src/sensor_reader.py"
+      ],
+      "tests": [
+        "tests/test_m1.py::test_non_finite_sensor_values_become_faults_not_exceptions",
+        "tests/test_properties.py::test_sensor_parser_never_produces_nonfinite_or_sqlite_unrepresentable_values"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Invalid inputs are explicit faults, not fabricated normal values; generated and boundary cases pass."
+    },
+    {
+      "id": "SW-002",
+      "category": "safety-software",
+      "requirement": "Use validated immutable decision settings once per cycle.",
+      "state": "test_linked",
+      "implementation": [
+        "src/settings.py",
+        "src/runtime_config.py",
+        "src/decision_engine.py"
+      ],
+      "tests": [
+        "tests/test_architecture_phase1.py::test_one_cycle_uses_one_snapshot_even_if_config_changes_mid_cycle",
+        "tests/test_architecture_phase1.py::test_concurrent_snapshots_never_see_mixed_thresholds"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "No mixed threshold snapshot under tested concurrent updates; failed writes preserve prior policy."
+    },
+    {
+      "id": "SW-003",
+      "category": "safety-software",
+      "requirement": "Limit CNN-only and combined ML-only risk below CRITICAL without qualifying sensor evidence.",
+      "state": "test_linked",
+      "implementation": [
+        "src/decision_engine.py"
+      ],
+      "tests": [
+        "tests/test_decision_engine.py::test_cnn_alone_is_limited_to_warning_until_camera_validation",
+        "tests/test_decision_engine.py::test_weighted_model_ensemble_never_causes_critical_by_itself",
+        "tests/test_decision_engine.py::test_cnn_guard_cannot_be_bypassed_by_lowering_the_critical_threshold",
+        "tests/test_safety_bounds.py::test_bounded_ai_only_guard"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/safety-bounds-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Fresh benign sensor state plus tested model inputs cannot produce CRITICAL or a shutdown command."
+    },
+    {
+      "id": "SW-004",
+      "category": "safety-software",
+      "requirement": "Preserve physical rule escalation when advisory AI is absent or low.",
+      "state": "test_linked",
+      "implementation": [
+        "src/decision_engine.py"
+      ],
+      "tests": [
+        "tests/test_decision_engine.py::test_ai_can_raise_but_never_lower_a_rule_alarm",
+        "tests/test_decision_engine.py::test_flame_sensor_is_immediate_critical",
+        "tests/test_decision_engine.py::test_ml_state_model_preserves_sustained_physical_gas_critical_detection"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Rule-based flame and sustained gas fixtures escalate despite model availability or scores."
+    },
+    {
+      "id": "SW-005",
+      "category": "safety-software",
+      "requirement": "Require persistent high gas evidence before an isolated gas-triggered critical decision.",
+      "state": "test_linked",
+      "implementation": [
+        "src/decision_engine.py"
+      ],
+      "tests": [
+        "tests/test_decision_engine.py::test_single_gas_spike_does_not_issue_relay_shutdown",
+        "tests/test_decision_engine.py::test_interrupted_gas_critical_sequence_does_not_confirm",
+        "tests/test_decision_engine.py::test_single_gas_critical_spike_cannot_corroborate_cnn_shutdown"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Isolated and interrupted gas spikes do not confirm a gas-only CRITICAL or corroborate a CNN override."
+    },
+    {
+      "id": "SW-006",
+      "category": "safety-software",
+      "requirement": "De-escalate only after the configured number of calmer cycles; report degraded readings.",
+      "state": "test_linked",
+      "implementation": [
+        "src/decision_engine.py"
+      ],
+      "tests": [
+        "tests/test_decision_engine.py::test_hysteresis_requires_calm_cycles_to_deescalate",
+        "tests/test_decision_engine.py::test_persistent_fault_raises_warning",
+        "tests/test_decision_engine.py::test_usable_sensors_still_protect_when_another_is_faulty"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Hysteresis and fault fixtures pass without treating invalid channels as valid."
+    },
+    {
+      "id": "SW-007",
+      "category": "safety-software",
+      "requirement": "Prioritize shutdown command attempts before optional buzzer and notification actions.",
+      "state": "test_linked",
+      "implementation": [
+        "src/response.py"
+      ],
+      "tests": [
+        "tests/test_fault_recovery.py::test_shutdown_precedes_buzzer_failure_and_notification_continues"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Tested command order begins with shutdown even when a later optional action fails."
+    },
+    {
+      "id": "SW-008",
+      "category": "safety-software",
+      "requirement": "Latch shutdown intent before sending; retry failed attempts without auto-enable on calm readings.",
+      "state": "test_linked",
+      "implementation": [
+        "src/response.py"
+      ],
+      "tests": [
+        "tests/test_fault_recovery.py::test_failed_shutdown_latches_and_retries_even_after_risk_clears",
+        "tests/test_properties.py::test_shutdown_latch_survives_generated_failure_and_level_sequences",
+        "tests/test_safety_bounds.py::test_bounded_response_traces"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/safety-bounds-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Failure remains pending rather than falsely accepted; bounded and generated traces preserve latch until eligible reset."
+    },
+    {
+      "id": "SW-009",
+      "category": "safety-software",
+      "requirement": "Start manual-arm adapters disarmed and require explicit fresh SAFE recovery for re-enable.",
+      "state": "test_linked",
+      "implementation": [
+        "src/pipeline.py",
+        "src/response.py",
+        "src/dashboard/__init__.py"
+      ],
+      "tests": [
+        "tests/test_fault_recovery.py::test_real_startup_disarmed_until_valid_manual_reset",
+        "tests/test_fault_recovery.py::test_reset_rejects_unsafe_or_incomplete_state",
+        "tests/test_fault_recovery.py::test_reset_cannot_race_in_progress_cycle",
+        "tests/test_fault_recovery.py::test_arm_failure_remains_latched_and_attempts_shutdown"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Stale, invalid, early-warning, critical, stopping, pending and concurrent cases reject re-arm; adapter acceptance is not feedback."
+    },
+    {
+      "id": "SW-010",
+      "category": "safety-software",
+      "requirement": "Attempt shutdown for manual-arm invalid or delayed cycles and processing failures; withhold heartbeat on unsuccessful cycles.",
+      "state": "test_linked",
+      "implementation": [
+        "src/pipeline.py",
+        "src/runner.py"
+      ],
+      "tests": [
+        "tests/test_fault_recovery.py::test_invalid_sample_requests_shutdown_before_model_provider",
+        "tests/test_fault_recovery.py::test_slow_processing_and_storage_error_do_not_refresh_heartbeat",
+        "tests/test_fault_recovery.py::test_heartbeat_failure_requests_shutdown"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Injected invalid input, delay, storage and heartbeat failures produce the specified software shutdown attempts."
+    },
+    {
+      "id": "SW-011",
+      "category": "safety-software",
+      "requirement": "Reject stale HTTP readings and expired or inhibited enable commands; prioritize retained shutdown.",
+      "state": "test_linked",
+      "implementation": [
+        "src/ingest.py",
+        "src/dashboard/api.py"
+      ],
+      "tests": [
+        "tests/test_fault_recovery.py::test_queue_does_not_return_expired_sensor_data",
+        "tests/test_fault_recovery.py::test_queue_shutdown_supersedes_enable_and_survives_optional_command_overflow",
+        "tests/test_fault_recovery.py::test_queue_expired_or_inhibited_enable_cannot_be_delivered",
+        "tests/test_fault_recovery.py::test_http_api_inhibits_when_monitoring_stale_and_retains_shutdown"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Queue and HTTP fixtures cannot deliver an expired or inhibited enable command."
+    },
+    {
+      "id": "SW-012",
+      "category": "safety-software",
+      "requirement": "Report command acceptance and runner failure honestly without asserting physical relay feedback.",
+      "state": "test_linked",
+      "implementation": [
+        "src/runner.py",
+        "src/dashboard/api.py",
+        "src/response.py"
+      ],
+      "tests": [
+        "tests/test_runner.py::test_fail_safe_logs_adapter_acceptance_without_claiming_physical_shutdown",
+        "tests/test_runner.py::test_fail_safe_reports_send_failure_truthfully",
+        "tests/test_fault_recovery.py::test_stall_health_is_detectable_without_claiming_actuation"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Failed send and stalled runner are distinguishable from accepted software command; physical feedback is unverified."
+    },
+    {
+      "id": "SW-013",
+      "category": "software",
+      "requirement": "Expose documented versioned API routes and preserve legacy aliases.",
+      "state": "test_linked",
+      "implementation": [
+        "src/dashboard/api.py",
+        "src/dashboard/openapi.json"
+      ],
+      "tests": [
+        "tests/test_api_v1.py::test_openapi_valid_and_matches_mapped_operations",
+        "tests/test_api_v1.py::test_status_before_and_after_cycle_contract_and_legacy"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Contract, route inventory and equivalent alias response tests pass."
+    },
+    {
+      "id": "SW-014",
+      "category": "software",
+      "requirement": "Require device authentication and bounded valid HTTP input independent of browser sessions.",
+      "state": "test_linked",
+      "implementation": [
+        "src/dashboard/api.py",
+        "src/ingest.py"
+      ],
+      "tests": [
+        "tests/test_api_v1.py::test_ingest_device_key_not_browser_role_and_rejects_non_ascii",
+        "tests/test_api_v1.py::test_ingest_bounded_body_and_exact_limit",
+        "tests/test_api_v1.py::test_ingest_rejects_invalid_transport_types_and_keeps_pending_command"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Unauthorized, malformed and oversized requests are refused and do not drain pending commands."
+    },
+    {
+      "id": "SW-015",
+      "category": "software",
+      "requirement": "Require current authenticated user and role for protected browser actions; reject superseded sessions.",
+      "state": "test_linked",
+      "implementation": [
+        "src/users.py",
+        "src/dashboard/__init__.py"
+      ],
+      "tests": [
+        "tests/test_dashboard.py::test_viewer_can_read_but_not_act",
+        "tests/test_security_regressions.py::test_account_change_invalidates_existing_session_and_blocks_mutation",
+        "tests/test_security_regressions.py::test_old_session_does_not_revive_when_account_state_returns"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Viewer and disabled or role-changed sessions cannot perform administrator-only mutations."
+    },
+    {
+      "id": "SW-016",
+      "category": "software",
+      "requirement": "Validate CSRF and redirect targets; apply dashboard security headers.",
+      "state": "test_linked",
+      "implementation": [
+        "src/dashboard/__init__.py"
+      ],
+      "tests": [
+        "tests/test_security_regressions.py::test_malformed_csrf_is_rejected_without_server_error",
+        "tests/test_security_regressions.py::test_login_rejects_untrusted_redirects",
+        "tests/test_dashboard.py::test_security_headers_and_no_inline_scripts"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Malformed token and redirect cases are rejected without server errors; CSP fixture passes."
+    },
+    {
+      "id": "SW-017",
+      "category": "software",
+      "requirement": "Atomically persist approved policy edits before changing live configuration.",
+      "state": "test_linked",
+      "implementation": [
+        "src/runtime_config.py",
+        "src/settings.py"
+      ],
+      "tests": [
+        "tests/test_architecture_phase1.py::test_failed_atomic_write_leaves_prior_file_and_live_settings",
+        "tests/test_architecture_phase1.py::test_valid_multi_field_update_persists_and_updates_snapshot"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Injected failed write preserves prior file/settings; valid update round trips."
+    },
+    {
+      "id": "SW-018",
+      "category": "software",
+      "requirement": "Persist monitoring readings, transitions and alerts and support acknowledgement.",
+      "state": "test_linked",
+      "implementation": [
+        "src/storage.py",
+        "src/pipeline.py"
+      ],
+      "tests": [
+        "tests/test_storage_and_pipeline.py::test_gas_leak_end_to_end",
+        "tests/test_storage_and_pipeline.py::test_fire_end_to_end_shuts_down",
+        "tests/test_storage_and_pipeline.py::test_acknowledge_alert"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Simulated events and acknowledgement are recorded in isolated SQLite tests."
+    },
+    {
+      "id": "SW-019",
+      "category": "software",
+      "requirement": "Replay exact frozen sensor/model signals deterministically without live device or provider I/O.",
+      "state": "test_linked",
+      "implementation": [
+        "src/replay.py",
+        "src/telemetry.py",
+        "src/telemetry_schema.json"
+      ],
+      "tests": [
+        "tests/test_replay.py::test_repeatability_all_scenarios_and_persisted_outputs",
+        "tests/test_replay.py::test_replay_uses_embedded_policy_and_cooldowns_not_current_global_config",
+        "tests/test_replay.py::test_cli_fresh_processes_compare_and_never_touch_live_database"
+      ],
+      "evidence": [
+        "evaluation/replay-reference.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "All eight reference cases reproduce input/report digests; no production database access."
+    },
+    {
+      "id": "SW-020",
+      "category": "software",
+      "requirement": "Isolate optional notifier failures and bound or drain the asynchronous queue.",
+      "state": "test_linked",
+      "implementation": [
+        "src/notifiers.py",
+        "src/response.py"
+      ],
+      "tests": [
+        "tests/test_notifiers.py::test_router_isolates_a_broken_channel",
+        "tests/test_notifiers.py::test_async_queue_is_bounded",
+        "tests/test_notifiers.py::test_async_notifier_stop_drains_pending_messages",
+        "tests/test_fault_recovery.py::test_notifier_failure_does_not_block_other_channel_or_persistence"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Provider doubles isolate errors and queue tests pass; not real delivery evidence."
+    },
+    {
+      "id": "SW-021",
+      "category": "software",
+      "requirement": "Require consent for personnel enrollment and disable or purge excluded identities.",
+      "state": "test_linked",
+      "implementation": [
+        "src/personnel/registry.py",
+        "src/dashboard/extra.py"
+      ],
+      "tests": [
+        "tests/test_personnel.py::test_enrolment_requires_consent_and_clean_text",
+        "tests/test_personnel.py::test_disabled_and_deleted_people_are_not_matched_and_data_is_purged",
+        "tests/test_dashboard_extra.py::test_adding_a_person_requires_consent_and_admin"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Consent, authorization, disabled identity and purge fixtures pass; accuracy remains unvalidated."
+    },
+    {
+      "id": "SW-022",
+      "category": "software",
+      "requirement": "Expire stale camera occupancy rather than report stale person-presence indefinitely.",
+      "state": "test_linked",
+      "implementation": [
+        "src/personnel/monitor.py",
+        "src/camera_hub.py"
+      ],
+      "tests": [
+        "tests/test_personnel.py::test_stale_camera_state_expires_tracks_and_hazard_occupancy",
+        "tests/test_personnel.py::test_hub_latest_staleness_failures_and_stream_cap"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Stale camera fixtures expire occupancy and bound streams."
+    },
+    {
+      "id": "SW-023",
+      "category": "software",
+      "requirement": "Upgrade SQLite schema transactionally and refuse unsupported newer schema versions.",
+      "state": "test_linked",
+      "implementation": [
+        "src/migrations.py",
+        "src/storage.py"
+      ],
+      "tests": [
+        "tests/test_deployment.py::test_version_one_database_migrates_with_data_preserved",
+        "tests/test_deployment.py::test_migration_failure_rolls_back_ddl_and_version",
+        "tests/test_deployment.py::test_future_schema_refused_without_mutation"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Legacy rows preserved, injected migration failure rolls back, future version not mutated."
+    },
+    {
+      "id": "SW-024",
+      "category": "software",
+      "requirement": "Verify consistent online backup and digest-checked restore without overwriting an existing file.",
+      "state": "test_linked",
+      "implementation": [
+        "src/db_admin.py"
+      ],
+      "tests": [
+        "tests/test_deployment.py::test_online_wal_backup_restore_preserves_records_and_hash",
+        "tests/test_deployment.py::test_snapshot_operations_never_overwrite_existing_files",
+        "tests/test_deployment.py::test_restore_bad_digest_and_sidecar_rejected"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "WAL snapshot preserves records, invalid digest and existing destinations are refused."
+    },
+    {
+      "id": "SW-025",
+      "category": "software",
+      "requirement": "Expose operational readiness independently of hazard severity and ordinary liveness.",
+      "state": "test_linked",
+      "implementation": [
+        "src/dashboard/api.py",
+        "src/storage.py",
+        "src/pipeline.py"
+      ],
+      "tests": [
+        "tests/test_deployment.py::test_readiness_distinct_from_liveness_and_hazard_level"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Ready requires fresh valid completed cycle and usable current DB; CRITICAL may still be operationally ready."
+    },
+    {
+      "id": "SW-026",
+      "category": "software",
+      "requirement": "Package a validated rule-only simulation entry point that excludes real adapters and provider credentials.",
+      "state": "test_linked",
+      "implementation": [
+        "src/deployment.py",
+        "Dockerfile",
+        "compose.yml",
+        "pyproject.toml"
+      ],
+      "tests": [
+        "tests/test_deployment.py::test_invalid_deployment_settings_refused",
+        "tests/test_deployment.py::test_deploy_config_forces_sim_and_redacts_secrets",
+        "tests/test_deployment.py::test_deployment_subprocess_restart_and_shutdown"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Native package fixture and hosted container workflow exercise startup/restart; no physical actuation."
+    },
+    {
+      "id": "SW-027",
+      "category": "software",
+      "requirement": "Generate a persistent private session key or accept one explicitly supplied strong secret file.",
+      "state": "test_linked",
+      "implementation": [
+        "src/dashboard/__init__.py",
+        "compose.secrets.yml"
+      ],
+      "tests": [
+        "tests/test_deployment.py::test_generated_session_secret_is_persistent_and_concurrent",
+        "tests/test_deployment.py::test_mounted_secret_and_weak_conflicting_settings"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Concurrent creation preserves one key; weak/conflicting settings refused. Length is not proof of entropy."
+    },
+    {
+      "id": "SW-028",
+      "category": "software",
+      "requirement": "Exercise administrator alert acknowledgement and viewer restrictions in a real browser fixture.",
+      "state": "test_linked",
+      "implementation": [
+        "src/dashboard/__init__.py",
+        "src/dashboard/templates/dashboard.html"
+      ],
+      "tests": [
+        "tests/test_browser_workflows.py::test_admin_dashboard_alert_ack_and_safe_reset",
+        "tests/test_browser_workflows.py::test_viewer_and_disabled_session_in_browser"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Hosted Chromium fixture passes; browser assertions do not prove hardware or real-user accessibility."
+    },
+    {
+      "id": "SW-029",
+      "category": "software",
+      "requirement": "Reconstruct the fire model from portable NPZ weights when a Keras file is missing; refuse non-device live LSTM artifacts.",
+      "state": "test_linked",
+      "implementation": [
+        "src/fire_cnn.py",
+        "src/temp_anomaly.py",
+        "src/ai_runtime.py"
+      ],
+      "tests": [
+        "tests/test_dl.py::test_fire_cnn_portable_weights_load_without_keras_file",
+        "tests/test_dl.py::test_temp_anomaly_refuses_non_device_model"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Hosted CPU TensorFlow integration checks the fallback and device-domain constraint, not camera precision."
+    },
+    {
+      "id": "SW-030",
+      "category": "software",
+      "requirement": "Fail normal CI when test reports contain failures, errors or skipped cases or are empty.",
+      "state": "test_linked",
+      "implementation": [
+        "scripts/check_test_report.py",
+        ".github/workflows/ci.yml"
+      ],
+      "tests": [
+        "tests/test_quality_gate.py::test_gate_rejects_nonpassing_or_empty_reports",
+        "tests/test_quality_gate.py::test_gate_accepts_all_passing_report",
+        "tests/test_quality_gate.py::test_gate_rejects_malformed_or_missing_report"
+      ],
+      "evidence": [
+        "evaluation/deployment-evidence.json",
+        "evaluation/hosted-phase5-6-evidence.json"
+      ],
+      "acceptance": "Gate rejects malformed, empty and nonpassing fixture reports; hosted matrix remains separate."
+    },
+    {
+      "id": "EV-001",
+      "category": "evaluation",
+      "requirement": "Achieve C2 early detection at least 0.90 and false-alarm clean-run rate at most 0.10 together.",
+      "state": "target_failed",
+      "implementation": [
+        "ml/train_ml.py",
+        "evaluation/suite.py"
+      ],
+      "tests": [],
+      "evidence": [
+        "evaluation/ci-results/results.json",
+        "models/metrics/ml_metrics.json"
+      ],
+      "acceptance": "Repeat on independent representative data with event-level split and both targets met; November synthetic rule+ML false alarms 0.1612."
+    },
+    {
+      "id": "EV-002",
+      "category": "evaluation",
+      "requirement": "Achieve fire-vs-rest F1 at least 0.90 and recall at least 0.92 on independent representative camera data.",
+      "state": "target_failed",
+      "implementation": [
+        "src/fire_cnn.py",
+        "ml/train_cnn.py"
+      ],
+      "tests": [],
+      "evidence": [
+        "models/metrics/cnn_metrics.json",
+        "docs/WEBCAM_VALIDATION.md"
+      ],
+      "acceptance": "New locked independent in-domain camera results must meet both targets; recorded D-Fire test F1 0.881 and recall 0.8919."
+    },
+    {
+      "id": "EV-003",
+      "category": "evaluation",
+      "requirement": "Validate live gas and temperature ML on device-separated, room-separated and time-separated data with independent labels.",
+      "state": "open",
+      "implementation": [
+        "src/ai_runtime.py",
+        "src/temp_anomaly.py",
+        "ml/train_ml.py"
+      ],
+      "tests": [],
+      "evidence": [
+        "models/metrics/uci_gas_eval.json",
+        "models/temperature_lstm/metadata.json",
+        "docs/DATASETS_AND_TRAINING.md"
+      ],
+      "acceptance": "Collected real-device labels and untouched holdout meet approved requirements; report baseline and uncertainty, drift and stale-model rejection."
+    },
+    {
+      "id": "EV-004",
+      "category": "evaluation",
+      "requirement": "Repeat C1-C5 evaluation on the exact prototype release commit and retain traceable numeric evidence.",
+      "state": "open",
+      "implementation": [
+        "evaluation/suite.py",
+        ".github/workflows/ci.yml"
+      ],
+      "tests": [],
+      "evidence": [
+        "evaluation/ci-results/results.json",
+        "docs/RELEASE_READINESS.md"
+      ],
+      "acceptance": "Review full main-push artifact, not PR smoke or historical metrics; separately evaluate unmet thresholds."
+    },
+    {
+      "id": "EV-005",
+      "category": "evaluation",
+      "requirement": "Demonstrate reliable actual recipient notification delivery and acknowledgement across configured providers.",
+      "state": "open",
+      "implementation": [
+        "src/notifiers.py"
+      ],
+      "tests": [],
+      "evidence": [
+        "docs/NOTIFICATIONS.md",
+        "docs/RELEASE_READINESS.md"
+      ],
+      "acceptance": "Consented provider integration and delivery acknowledgement evidence; sandbox credentials absent by design."
+    },
+    {
+      "id": "FL-001",
+      "category": "field",
+      "requirement": "Calibrate each sensor and threshold against certified references for the actual installation and environment.",
+      "state": "open",
+      "implementation": [
+        "src/config.py",
+        "src/sensor_reader.py"
+      ],
+      "tests": [],
+      "evidence": [
+        "docs/HARDWARE.md",
+        "docs/RELEASE_READINESS.md"
+      ],
+      "acceptance": "Qualified calibration report with tolerances, uncertainty, approved operating range and independent review."
+    },
+    {
+      "id": "FL-002",
+      "category": "field",
+      "requirement": "Establish independent redundant hazard corroboration and shutdown architecture for the installation.",
+      "state": "open",
+      "implementation": [
+        "src/decision_engine.py",
+        "src/pipeline.py"
+      ],
+      "tests": [],
+      "evidence": [
+        "docs/HARDWARE.md",
+        "docs/PHASE4_SAFETY_LEARNING.md"
+      ],
+      "acceptance": "Independent safety design review must resolve single-channel flame/temperature and fail-safe policies; do not require corroboration in a way that delays an independently authorized protection function."
+    },
+    {
+      "id": "FL-003",
+      "category": "field",
+      "requirement": "Verify electrical fail-safe state, actual relay polarity, buzzer supervision, watchdog, reset and power-loss behavior.",
+      "state": "open",
+      "implementation": [
+        "arduino/hazard_sensors/hazard_sensors.ino",
+        "arduino/esp32_http/esp32_http.ino"
+      ],
+      "tests": [],
+      "evidence": [
+        "docs/HARDWARE.md",
+        "docs/PHASE4_SAFETY_LEARNING.md"
+      ],
+      "acceptance": "Independent supervised hardware-in-the-loop report covering serial/HTTP faults, actual state feedback and fail-safe behavior; source compile alone is insufficient."
+    },
+    {
+      "id": "FL-004",
+      "category": "field",
+      "requirement": "Complete supervised environmental and sustained reliability field trials and independent safety assessment.",
+      "state": "open",
+      "implementation": [],
+      "tests": [],
+      "evidence": [
+        "docs/HARDWARE.md",
+        "docs/RELEASE_READINESS.md"
+      ],
+      "acceptance": "Qualified independent review, documented EMC/vibration/temperature and reliability evidence, and any applicable certification before deployment as a safety function."
+    },
+    {
+      "id": "FL-005",
+      "category": "field",
+      "requirement": "Establish secure real deployment operations with verified TLS, monitoring, backup retention and recovery.",
+      "state": "open",
+      "implementation": [
+        "compose.yml",
+        ".github/workflows/release.yml",
+        "src/db_admin.py"
+      ],
+      "tests": [],
+      "evidence": [
+        "docs/PHASE6_DEPLOYMENT_LEARNING.md",
+        "docs/RELEASE_READINESS.md"
+      ],
+      "acceptance": "Qualified operational acceptance, actual release provenance verification, independently configured TLS and access, recovery drill and alert acknowledgement; no public deployment until reviewed."
+    },
+    {
+      "id": "FL-006",
+      "category": "field",
+      "requirement": "Validate consented in-domain personnel recognition accuracy, privacy controls and retention.",
+      "state": "open",
+      "implementation": [
+        "src/personnel/monitor.py",
+        "src/personnel/registry.py"
+      ],
+      "tests": [],
+      "evidence": [
+        "docs/PERSONNEL.md"
+      ],
+      "acceptance": "Representative consented data, false accept/reject metrics, retention policy and access review; no safety reliance on face recognition."
+    }
+  ]
+}

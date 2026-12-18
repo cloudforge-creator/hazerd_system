@@ -410,10 +410,32 @@ Python 3.12.16: **375 selected core cases passed**, zero failures/skips,
 wheel installation outside the source checkout, localhost login/readiness,
 online backup and checksum-verified restoration, and two graceful restarts
 were verified. All eight deterministic replay cases matched the previous
-reference. Docker is not available locally; the new container CI job and
-hosted phase matrix remain separate, and no release tag was issued. Fourteen
+reference. Docker was not available locally; hosted Phase 6 CI subsequently passed (see below), and no release tag was issued. Fourteen
 slow, deep learning and browser tests were deselected in this local core run.
 See [deployment evidence](evaluation/deployment-evidence.json).
+
+### Phase 7 assurance and current hosted verification
+
+The [generated requirements traceability matrix](docs/assurance/TRACEABILITY.md)
+tracks 41 requirements (30 test-linked software, two evaluation target
+failures, nine open). The [bounded software checker](scripts/verify_safety_bounds.py)
+examines 8,192 length-four relay-command traces (32,768 transitions) and
+128 fixed-benign AI-only cases, with no discovered counterexamples in those
+domains. This is finite-domain evidence, not formal proof over all inputs
+or physical state. Local Python 3.12: 386 selected core cases, zero
+failures/skips, 81.20% combined coverage. Fourteen slow/deep-learning/browser
+cases were deselected. See [Phase 7 evidence](evaluation/assurance-evidence.json).
+
+[Phase 5 hosted CI](https://github.com/cloudforge-creator/hazerd_system/actions/runs/50272878327)
+passed 356 core cases on each Python version, two browser and five
+CPU TensorFlow cases, Uno source compilation and PR smoke evaluation.
+[Phase 6 hosted CI](https://github.com/cloudforge-creator/hazerd_system/actions/runs/50278057035)
+passed 382 core cases on each version (81.69% coverage), the same separate
+browser/CPU TensorFlow tiers, Uno compile, container deployment/recovery
+and PR smoke. Quality-gate logs report zero failures/errors/skips in each test
+tier. Both phases were merged into main; these are previous-phase hosted
+results, not Phase 7 hosted results or new C1–C5 acceptance metrics.
+[Verified hosted evidence](evaluation/hosted-phase5-6-evidence.json).
 
 ### Verified CI history
 
@@ -464,6 +486,11 @@ See the [release readiness checklist](docs/RELEASE_READINESS.md) for detail.
 | [Personnel](docs/PERSONNEL.md) | Camera, enrollment, privacy, zones and accuracy |
 | [Webcam validation](docs/WEBCAM_VALIDATION.md) | Camera-specific evaluation plan |
 | [Phase 6 deployment learning guide](docs/PHASE6_DEPLOYMENT_LEARNING.md) | Packaging, Docker, migration, readiness, backup/restore and release lifecycle |
+| [Phase 7 assurance learning guide](docs/PHASE7_ASSURANCE_LEARNING.md) | Traceability, bounded checks, deployment topology and evidence qualification |
+| [Requirements traceability](docs/assurance/TRACEABILITY.md) | Machine-readable requirement IDs, implementation, tests, evidence and open gates |
+| [Safety argument / failure modes](docs/assurance/SAFETY_CASE.md) | Command-state boundaries, preliminary risks and calibration record |
+| [Dataset and model cards](docs/assurance/DATASET_MODEL_CARDS.md) | Artifact identity, provenance limitations, experiment splits and acceptance |
+| [Maintenance and incident response](docs/assurance/OPERATIONS.md) | Suggested roles, triage, evidence preservation, recovery and review |
 | [Release readiness](docs/RELEASE_READINESS.md) | Evidence, acceptance gates and limitations |
 | [Hardware planning](docs/HARDWARE.md) | Future low-voltage supervised prototype planning, not proof of implementation |
 

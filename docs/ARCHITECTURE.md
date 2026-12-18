@@ -302,3 +302,7 @@ Real sensor adapters start disarmed. The pipeline latches shutdown on an invalid
 ### Packaged prototype deployment (Phase 6)
 
 The installable Python distribution is wrapped in a non-root simulation-only container. Compose confines the published port to host loopback and persists mutable state on a named volume. Fresh completed valid monitoring and current-schema DB readiness are required for the operational readiness probe; a ready instance can still display CRITICAL. The migration runs transactionally at startup and the backup/restore CLI never replaces existing files. See the [deployment topology and release lifecycle](PHASE6_DEPLOYMENT_LEARNING.md).
+
+### Assurance and deployment boundaries (Phase 7)
+
+See the [deployment topology](PHASE7_ASSURANCE_LEARNING.md#deployment-topology), [software command-state diagram and failure modes](assurance/SAFETY_CASE.md), and [generated requirements traceability](assurance/TRACEABILITY.md). The command state describes software acceptance, not physical feedback.

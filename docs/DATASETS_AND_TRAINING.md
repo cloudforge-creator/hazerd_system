@@ -4,6 +4,8 @@
 
 Artifact inventory refers to the tracked main branch, not a developer's larger local folder.
 
+See the [Phase 7 dataset and model cards](assurance/DATASET_MODEL_CARDS.md) for a versioned evidence summary, provenance limitations, baseline object identities and open acceptance requirements.
+
 Raw data stays out of Git. All commands run from the project folder in PowerShell with the virtual environment active.
 **Check each dataset's licence** and note the version, class counts and seed in your report.
 
