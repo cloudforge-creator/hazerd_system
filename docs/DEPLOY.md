@@ -62,8 +62,8 @@ Stop the dashboard, preserve/backup local data and review local changes first.
 ```powershell
 git status
 git pull --ff-only origin main
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-test.txt
 python -m pytest -q
 ```
 
-Optional extras may need reinstalling when dependencies change. Do not overwrite local settings or retrain models unless intended. The ZIP download is a snapshot without Git history; cloning is preferable if future updates are expected.
+Use a clean test virtual environment (headless OpenCV in the test profile, not both OpenCV wheel variants). For all CI tiers see [Phase 5 guide](PHASE5_TESTING_LEARNING.md). The additive users.auth_epoch migration runs at database open and preserves existing accounts; stop the service and back up the SQLite database before updating. Existing cookies without the new revision will require sign-in again. Optional extras may need reinstalling when dependencies change. Do not overwrite local settings or retrain models unless intended. The ZIP download is a snapshot without Git history; cloning is preferable if future updates are expected.

@@ -49,7 +49,7 @@ flowchart LR
     FRAME --> FLASK
 ```
 
-The dashboard's admin actions can update tunable configuration, acknowledge an alert or request a re-arm; they do not bypass the fresh completed SAFE cycle, latch, fault and transport guards. The camera hub shares a single frame source rather than opening one per viewer. Database access is through `Storage`, including from users/personnel stores. The console path does not create a Flask server.
+The dashboard revalidates account permissions and session revision on each protected request. Admin actions can update tunable configuration, acknowledge an alert or request a re-arm; they do not bypass the fresh completed SAFE cycle, latch, fault and transport guards. The camera hub shares a single frame source rather than opening one per viewer. Database access is through `Storage`, including from users/personnel stores. The console path does not create a Flask server.
 
 ## Versioned API architecture
 

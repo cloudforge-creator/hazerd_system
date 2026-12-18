@@ -1,0 +1,54 @@
+{
+  "browser": {
+    "collected": 2,
+    "locally_executed": false,
+    "reason": "Chromium not present; official browser download failed"
+  },
+  "core_selected": {
+    "branches_covered": 678,
+    "branches_total": 924,
+    "combined_coverage_percent": 80.22,
+    "coverage_floor_percent": 75,
+    "deselected": 14,
+    "failed": 0,
+    "lines_covered": 2680,
+    "lines_total": 3262,
+    "passed": 349,
+    "selector": "not slow and not deep_learning and not browser",
+    "skipped": 0,
+    "slow_cases_not_run": 7
+  },
+  "date": "2026-12-18",
+  "deep_learning_selected": {
+    "failed": 0,
+    "passed": 5,
+    "prior_failed_run": {
+      "cause": "model save failed with NumPy 1.26; retested using Keras 3.12.0",
+      "failed": 4,
+      "keras": "3.16.0",
+      "passed": 1
+    },
+    "selector": "deep_learning",
+    "skipped": 0
+  },
+  "evidence_version": 1,
+  "hosted_ci": "configured; pending independent run",
+  "matrix_python_3_10_locally_run": false,
+  "not_locally_run": 9,
+  "replay": {
+    "cases": 8,
+    "frames_per_pass": 1440,
+    "matches_phase4_input_and_report_digests": true
+  },
+  "runtime": {
+    "hypothesis": "6.177.1",
+    "keras": "3.12.0",
+    "numpy": "1.26.4",
+    "pytest": "9.2.0",
+    "pytest-cov": "7.1.0",
+    "python": "3.12.16",
+    "tensorflow-cpu": "2.18.0"
+  },
+  "scope": "local source-only software regression; no field or hardware validation",
+  "unique_local_passed": 354
+}

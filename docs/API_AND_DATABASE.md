@@ -195,7 +195,7 @@ The diagram describes relationships managed by application queries and deletion 
 | `personnel` | `name TEXT NOT NULL`, `designation TEXT NOT NULL`, `employee_id TEXT`, `disabled INTEGER NOT NULL DEFAULT 0`, `consent_ts REAL`, `created_ts REAL` | personnel registry |
 | `face_embeddings` | `person_id INTEGER NOT NULL`, `embedding BLOB NOT NULL`, `created_ts REAL` | personnel registry, 128-dimensional normalized float32 SFace vectors |
 | `personnel_events` | `ts REAL`, `kind TEXT`, `track_id INTEGER`, `person_id INTEGER`, `name TEXT`, `designation TEXT`, `zone TEXT`, `detail TEXT` | personnel monitor / registry |
-| `users` | `username TEXT UNIQUE COLLATE NOCASE NOT NULL`, `password_hash TEXT NOT NULL`, `role TEXT NOT NULL CHECK(role IN ('admin','viewer'))`, `disabled INTEGER NOT NULL DEFAULT 0`, `created_ts REAL` | users CLI and admin UI |
+| `users` | `username TEXT UNIQUE COLLATE NOCASE NOT NULL`, `password_hash TEXT NOT NULL`, `role TEXT NOT NULL CHECK(role IN ('admin','viewer'))`, `disabled INTEGER NOT NULL DEFAULT 0`, `auth_epoch INTEGER NOT NULL DEFAULT 0`, `created_ts REAL` | users CLI and admin UI |
 
 Reasons, actions and faults are semicolon-delimited text in these tables, not separate relational tables. `hazard_events.actions` represents the action plan; the API's `executed` list reflects commands issued in the latest cycle. Neither is physical actuator acknowledgment. Personnel deletion manually removes matching embeddings and personnel events; it does not guarantee removal of references in unrelated system logs or backups.
 
@@ -241,3 +241,7 @@ SQLite also creates internal bookkeeping such as `sqlite_sequence`; this is not 
 - Review schema and migration implications before changing column definitions. The current schema uses CREATE TABLE IF NOT EXISTS, not a versioned migration system.
 
 See [deployment](DEPLOY.md) for operational details and [personnel privacy](PERSONNEL.md) for identity limitations.
+
+### Account-session revision (Phase 5)
+
+Protected views re-check account status and a keyed opaque revision on every request. Role, password, disable and enable operations increment the revision; old cookies require login again, including after a role or enabled status is restored. An existing SQLite users table gets an additive auth_epoch column through a serialized transaction at startup; previous cookies without a revision are rejected. This does not revoke an already in-flight request or provide a distributed session system. Use the database backup/update procedure in [DEPLOY.md](DEPLOY.md).

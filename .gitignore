@@ -21,3 +21,10 @@ data/runtime_config.json
 
 # Local telemetry recordings and replay reports may contain operational data.
 /data/replay/
+
+# Local test and coverage artifacts
+.coverage
+.coverage.*
+htmlcov/
+test-results/
+.hypothesis/

@@ -11,8 +11,7 @@ from src.signals import CombinedSignals
 from src.temp_anomaly import TempAnomaly
 from tests.helpers import reading
 
-PIL = pytest.importorskip("PIL")
-from PIL import Image  # noqa: E402
+from PIL import Image
 
 
 # ---------------- synthetic fire dataset (YOLO layout) ----------------
@@ -95,7 +94,6 @@ def test_temp_anomaly_refuses_non_device_model(tmp_path):
 
 # ---------------- fire CNN runtime (stub model) ----------------
 def test_fire_signals_average_and_camera_fault():
-    pytest.importorskip("cv2")
     from src.fire_cnn import FireCNN, FireSignals
     meta = {"class_names": ["none", "smoke", "fire"], "img_size": 32}
     seq = iter([0.9, 0.9, 0.0, 0.9])
@@ -115,11 +113,8 @@ def test_fire_signals_average_and_camera_fault():
 
 
 # ---------------- end-to-end with real TensorFlow (tiny) ----------------
-tf = pytest.importorskip("tensorflow")
-
-
+@pytest.mark.deep_learning
 def test_cnn_pipeline_end_to_end(tmp_path):
-    pytest.importorskip("cv2")
     from ml.prepare_fire_dataset import main as _unused  # noqa: F401
     from ml.train_cnn import main as train_cnn
     from src.fire_cnn import FireCNN
@@ -139,6 +134,7 @@ def test_cnn_pipeline_end_to_end(tmp_path):
     assert probs.shape == (3,) and probs.sum() == pytest.approx(1.0, abs=1e-4)
 
 
+@pytest.mark.deep_learning
 def test_lstm_device_mode_end_to_end(tmp_path):
     import pandas as pd
     from ml.train_temp_lstm import main as train_lstm
@@ -158,10 +154,11 @@ def test_lstm_device_mode_end_to_end(tmp_path):
     assert vals[-1] is not None and 0.0 <= vals[-1] <= 1.0
 
 
+@pytest.mark.deep_learning
 def test_fire_cnn_predict_is_deterministic_with_augmentation_layers():
     """Regression: a saved model that contains random augmentation layers must run in inference
     mode at runtime (Keras 3 applies the augmentation when the model is called without training=False)."""
-    tf = pytest.importorskip("tensorflow")
+    import tensorflow as tf
     from src.fire_cnn import FireCNN
     L = tf.keras.layers
     model = tf.keras.Sequential([L.Input((32, 32, 3)), L.RandomFlip("horizontal"), L.RandomRotation(0.2),
@@ -175,10 +172,11 @@ def test_fire_cnn_predict_is_deterministic_with_augmentation_layers():
         assert np.array_equal(cnn.predict(frame), first)
 
 
+@pytest.mark.deep_learning
 def test_fire_cnn_portable_weights_fallback_matches_original(tmp_path, monkeypatch):
     """If the .keras file cannot be loaded (Keras/TensorFlow version mismatch), the runtime must fall back to the
     portable .npz weights and give the same probabilities; stale weights must be refused."""
-    tf = pytest.importorskip("tensorflow")
+    import tensorflow as tf
     from src import fire_cnn
     from src.fire_cnn import FireCNN, export_weights
     L = tf.keras.layers
@@ -201,8 +199,9 @@ def test_fire_cnn_portable_weights_fallback_matches_original(tmp_path, monkeypat
     assert not stale.enabled and "failed to load" in stale.status
 
 
+@pytest.mark.deep_learning
 def test_fire_cnn_portable_weights_load_without_keras_file(tmp_path):
-    tf = pytest.importorskip("tensorflow")
+    import tensorflow as tf
     from src.fire_cnn import FireCNN, export_weights, WEIGHTS_NPZ
     L = tf.keras.layers
     base = tf.keras.applications.MobileNetV2(input_shape=(32, 32, 3), include_top=False, weights=None, pooling="avg")

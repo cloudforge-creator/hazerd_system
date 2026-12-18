@@ -91,6 +91,7 @@ def models(tmp_path_factory):
     return out
 
 
+@pytest.mark.slow
 def test_quick_suite_end_to_end(models, tmp_path):
     out = str(tmp_path / "res")
     R = suite.run_all(quick=True, out_dir=out, seed=5, model_dir=models, progress=lambda *_: None)

@@ -24,13 +24,6 @@ from src.temp_anomaly import TempAnomaly
 from tests.helpers import reading
 
 
-@pytest.fixture(autouse=True)
-def restore_runtime_settings():
-    original = runtime_config.current()
-    yield
-    runtime_config.apply(original)
-
-
 def test_snapshot_is_typed_and_deeply_immutable():
     settings = DecisionSettings.capture()
     assert settings.warning_threshold == config.WARNING_THRESHOLD

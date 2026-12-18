@@ -12,7 +12,13 @@ permissions:
 
 jobs:
   python-tests:
+    name: Core tests (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -20,20 +26,88 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: ${{ matrix.python }}
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: |
+            requirements.txt
+            requirements-test.txt
 
-      - name: Install core dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+      - name: Install core and test dependencies
+        run: python -m pip install -r requirements-test.txt
 
       - name: Compile application and tests
-        run: python -m compileall -q src ml tests
+        run: python -m compileall -q src ml tests scripts
 
-      - name: Run test suite
-        run: python -m pytest -q
+      - name: Run core tests and coverage
+        run: python -m pytest -q -m "not deep_learning and not browser" --junitxml=test-results/core.xml --cov=src --cov-branch --cov-report=term --cov-report=xml:test-results/coverage.xml --cov-fail-under=75
+
+      - name: Enforce nonempty suite with no skipped tests
+        if: always()
+        run: python -m scripts.check_test_report test-results/core.xml
+
+      - name: Upload core test and coverage evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-tests-python-${{ matrix.python }}
+          path: test-results/
+          if-no-files-found: warn
+
+  deep-learning-tests:
+    name: CPU TensorFlow integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CUDA_VISIBLE_DEVICES: "-1"
+      TF_NUM_INTRAOP_THREADS: "2"
+      TF_NUM_INTEROP_THREADS: "2"
+      OMP_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-test.txt
+            requirements-test-dl.txt
+      - run: python -m pip install -r requirements-test-dl.txt
+      - run: python -m pytest -q -m deep_learning --junitxml=test-results/deep-learning.xml
+      - if: always()
+        run: python -m scripts.check_test_report test-results/deep-learning.xml
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deep-learning-tests
+          path: test-results/
+          if-no-files-found: warn
+
+  browser-tests:
+    name: Chromium dashboard workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-test.txt
+            requirements-test-browser.txt
+      - run: python -m pip install -r requirements-test-browser.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m pytest -q -m browser --junitxml=test-results/browser.xml
+      - if: always()
+        run: python -m scripts.check_test_report test-results/browser.xml
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests
+          path: test-results/
+          if-no-files-found: warn
 
   firmware-compile:
     runs-on: ubuntu-latest
@@ -55,7 +129,7 @@ jobs:
         run: arduino-cli compile --fqbn arduino:avr:uno arduino/hazard_sensors
 
   full-evaluation:
-    needs: python-tests
+    needs: [python-tests, deep-learning-tests, browser-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

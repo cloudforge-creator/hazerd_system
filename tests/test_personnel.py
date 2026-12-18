@@ -24,7 +24,11 @@ def vec(seed, noise=0.0, noise_seed=0):
 
 @pytest.fixture
 def store():
-    return PersonStore(Storage())
+    storage = Storage()
+    try:
+        yield PersonStore(storage)
+    finally:
+        storage.close()
 
 
 def person(store, name="Ali Khan", des="Operator", seed=1, samples=2):
@@ -238,7 +242,7 @@ def test_combined_signals_merges_people_lists():
 
 
 # ---------------- monitor + hub (need OpenCV for drawing/encoding) ----------------
-cv2 = pytest.importorskip("cv2")
+import cv2
 from src.camera_hub import MAX_STREAM_CLIENTS, CameraHub  # noqa: E402
 from src.personnel.face import Detection, FaceEngine  # noqa: E402
 from src.personnel.monitor import PersonnelMonitor, ascii_label  # noqa: E402

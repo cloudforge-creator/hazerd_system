@@ -1,0 +1,6 @@
+# Software test dependencies; no physical device or camera required.
+-r requirements.txt
+opencv-python-headless>=4.8,<4.12  # compatibility with numpy<2
+pillow>=10,<14
+hypothesis>=6.100,<7
+pytest-cov>=5,<8
