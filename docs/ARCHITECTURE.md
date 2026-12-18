@@ -51,6 +51,25 @@ flowchart LR
 
 The dashboard's admin actions can update tunable configuration, acknowledge an alert or request a re-arm; they do not bypass the SAFE reset guard. The camera hub shares a single frame source rather than opening one per viewer. Database access is through `Storage`, including from users/personnel stores. The console path does not create a Flask server.
 
+## Versioned API architecture
+
+```mermaid
+flowchart LR
+  B["Browser / external reader"] --> V["/api/v1/..."]
+  B --> L["Legacy /api/..."]
+  D["Device client"] --> I["/api/v1/ingest or /api/ingest"]
+  V --> A["Shared views in dashboard/api.py"]
+  L --> A
+  I --> A
+  A --> S["Session auth for readers"]
+  A --> K["Bearer key and bounded JSON for devices"]
+  S --> STATE["LiveState / Storage / camera and personnel status"]
+  K --> Q["QueueSensorReader and canonical validation"]
+  A --> SPEC["Static OpenAPI JSON / public runner health"]
+```
+
+Legacy and versioned paths are registered to the same handlers, rather than duplicating decision/data access or security logic. Version 1 does not create a new remote reset or configuration API. See [Phase 2 API learning](PHASE2_API_LEARNING.md) for contract testing and compatibility boundaries.
+
 ## Bootstrap and per-cycle sequence
 
 ```mermaid
@@ -180,8 +199,10 @@ The UCI 128-feature gas-array experiments are research and are not the live RF s
 
 | File/directory | Responsibility |
 |---|---|
-| [dashboard/__init__.py](../src/dashboard/__init__.py) | Flask app, auth, CSRF and core pages/JSON API |
-| [dashboard/extra.py](../src/dashboard/extra.py) | Camera, personnel, zones, users, notification test, ingest APIs |
+| [dashboard/__init__.py](../src/dashboard/__init__.py) | Flask app factory, auth, CSRF and core browser pages |
+| [dashboard/extra.py](../src/dashboard/extra.py) | Camera, personnel, zones, users and notification test UI routes |
+| [dashboard/api.py](../src/dashboard/api.py) | Shared v1 and legacy JSON API views; device key, bounded body, health and response conventions |
+| [dashboard/openapi.json](../src/dashboard/openapi.json) | Machine-readable OpenAPI 3.1 request/response and authentication contract |
 | [dashboard/templates/](../src/dashboard/templates/) | Jinja UI templates: base/login/dashboard/alerts/logs/config/camera/personnel/users/errors |
 | [dashboard/static/app.css](../src/dashboard/static/app.css) | Dashboard styling |
 | [dashboard/static/app.js](../src/dashboard/static/app.js) | Live status/history and chart update logic |

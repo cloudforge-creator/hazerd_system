@@ -1,12 +1,11 @@
-"""Camera, personnel, zones, users, notifications and device-ingest routes (kept apart from the core pages)."""
+"""Camera, personnel, zones, users and notification UI routes (kept apart from the core pages)."""
 from __future__ import annotations
 
-import hmac
 import json
 import time
 from types import SimpleNamespace
 
-from flask import Response, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Response, abort, flash, redirect, render_template, request, session, url_for
 
 from src.personnel.zones import validate_zones
 from src.users import ROLES
@@ -55,7 +54,6 @@ class MjpegStream:
 
 def register(app, ctx: SimpleNamespace) -> None:
     login_required, admin_required, storage = ctx.login_required, ctx.admin_required, ctx.storage
-    last_denied = {"t": 0.0}
 
     def log(kind: str, detail: str) -> None:
         storage.log_system(kind, detail)
@@ -85,13 +83,6 @@ def register(app, ctx: SimpleNamespace) -> None:
         if jpg is None:
             return Response("no camera frame", status=503)
         return Response(jpg, mimetype="image/jpeg")
-
-    @app.route("/api/people")
-    @login_required
-    def api_people():
-        return jsonify(people=ctx.monitor.snapshot() if ctx.monitor else [],
-                       monitor=ctx.monitor.status() if ctx.monitor else None,
-                       camera=ctx.hub.status() if ctx.hub else None)
 
     @app.route("/zones/save", methods=["POST"])
     @admin_required
@@ -271,24 +262,3 @@ def register(app, ctx: SimpleNamespace) -> None:
             ctx.notifier.send("[TEST] Hazard monitor notification test", f"Sent by {session['user']} from the dashboard.")
             flash("Test notification queued. Check the system log for the delivery result.", "ok")
         return redirect(url_for("config_page"))
-
-    # ------------------------------------------------------------------ device ingest (HTTP sensor input)
-    @app.route("/api/ingest", methods=["POST"])
-    def api_ingest():
-        if ctx.ingest is None or not ctx.device_key:
-            abort(404)
-        auth = request.headers.get("Authorization", "")
-        if not auth.startswith("Bearer ") or not hmac.compare_digest(auth[7:], ctx.device_key):
-            if time.time() - last_denied["t"] > 60:
-                last_denied["t"] = time.time()
-                log("ingest_denied", f"bad device key from {request.remote_addr}")
-            return jsonify(error="unauthorized"), 401
-        if (request.content_length or 0) > 1024:
-            return jsonify(error="payload too large"), 413
-        body = request.get_json(silent=True)
-        if not isinstance(body, dict) or not set(body) <= {"gas", "temp", "hum", "flame"}:
-            return jsonify(error="expected a JSON object with gas, temp, hum, flame"), 400
-        if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in body.values()):
-            return jsonify(error="values must be numbers"), 400
-        ctx.ingest.put(body)
-        return jsonify(ok=True, commands=ctx.ingest.take_commands())

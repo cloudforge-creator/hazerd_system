@@ -1,0 +1,1112 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Predictive AI Hazard Prevention API",
+    "version": "1.0.0",
+    "description": "Software prototype API. Legacy unversioned routes are still supported. Control and administration remain browser forms. This API does not certify physical safety, sensor calibration or actuator response."
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "Same-origin version 1 API"
+    }
+  ],
+  "paths": {
+    "/status": {
+      "get": {
+        "operationId": "getStatus",
+        "summary": "Latest decision and reading",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status snapshot.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required: log in through the browser.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unexpected HTTP error; inspect status code.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/history": {
+      "get": {
+        "operationId": "getHistory",
+        "summary": "Recent readings in chronological storage order",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "n",
+            "in": "query",
+            "description": "Requested count; default 120 if missing or not an integer; server clamps to 1–1000.",
+            "schema": {
+              "type": "integer",
+              "default": 120
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 1,000 rows, oldest to newest within the result.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryRow"
+                  },
+                  "maxItems": 1000
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required: log in through the browser.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unexpected HTTP error; inspect status code.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alerts": {
+      "get": {
+        "operationId": "getAlerts",
+        "summary": "Recent alerts",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "active",
+            "in": "query",
+            "description": "Use the exact string 1 to return active alerts only; other values return all recent alerts.",
+            "schema": {
+              "type": "string",
+              "example": "1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 100 rows, newest first.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Alert"
+                  },
+                  "maxItems": 100
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required: log in through the browser.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unexpected HTTP error; inspect status code.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/people": {
+      "get": {
+        "operationId": "getPeople",
+        "summary": "Personnel and camera status",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tracks and optional subsystem status.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/People"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required: log in through the browser.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unexpected HTTP error; inspect status code.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Process and runner health",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Runner not known to have crashed; if present, it is alive.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Runner crashed or stopped.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unexpected HTTP error; inspect status code.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "getOpenAPI",
+        "summary": "Machine-readable v1 API specification",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Static OpenAPI document with no operational or secret data.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenAPIDocument"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unexpected HTTP error; inspect status code.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ingest": {
+      "post": {
+        "operationId": "postReading",
+        "summary": "Submit a sensor reading using the device key",
+        "security": [
+          {
+            "DeviceBearer": []
+          }
+        ],
+        "description": "Requires HTTP ingestion mode; does not accept browser-session authentication instead of a device key. Maximum request body: 1,024 bytes. The reply is not proof of physical output delivery.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestRequest"
+              },
+              "example": {
+                "gas": 180,
+                "temp": 27.0,
+                "hum": 55.0,
+                "flame": 0
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reading enqueued (may contain sensor faults); commands drained.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON, unexpected fields or nonnumeric values.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong or absent device key.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              },
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HTTP ingestion not enabled.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload larger than 1,024 bytes.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unexpected HTTP error; inspect status code.",
+            "headers": {
+              "X-API-Version": {
+                "$ref": "#/components/headers/ApiVersion"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "headers": {
+      "ApiVersion": {
+        "description": "Major API version.",
+        "schema": {
+          "type": "string",
+          "const": "1"
+        }
+      }
+    },
+    "securitySchemes": {
+      "SessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "session",
+        "description": "Flask session set through the existing /login browser form; no JSON login service."
+      },
+      "DeviceBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Separate configured device key; not a web-user session or JWT."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "description": "Human-readable error. Do not treat message strings as stable machine codes.",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "Reading": {
+        "type": "object",
+        "properties": {
+          "gas_raw": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Raw gas ADC reading, not certified ppm; may contain an out-of-range value with a fault."
+          },
+          "temperature": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Temperature in degrees Celsius."
+          },
+          "humidity": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Relative humidity in percent."
+          },
+          "flame": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Digital flame signal; normal values are 0 or 1."
+          },
+          "faults": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gas_raw",
+          "temperature",
+          "humidity",
+          "flame",
+          "faults",
+          "source"
+        ]
+      },
+      "Status": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "SAFE",
+              "WARNING",
+              "CRITICAL",
+              null
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Normalized software risk score, not a calibrated probability of a real-world hazard.",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "predicted_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Normalized software risk score, not a calibrated probability of a real-world hazard.",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "early_warning": {
+            "type": "boolean"
+          },
+          "degraded": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "executed": {
+            "type": "array",
+            "description": "Software actions recorded for the latest cycle; not physical acknowledgement.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mode": {
+            "type": "string"
+          },
+          "ai": {
+            "type": "array",
+            "description": "Model availability notes, not version or inference-health attestation.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "relay": {
+            "type": "string",
+            "enum": [
+              "SHUT DOWN (latched)",
+              "POWERED"
+            ],
+            "description": "Responder's software latch state, not measured relay state."
+          },
+          "buzzer": {
+            "type": "string",
+            "enum": [
+              "ON",
+              "OFF"
+            ],
+            "description": "Responder state, not physical feedback."
+          },
+          "uptime_s": {
+            "type": "number"
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "crashed": {
+            "type": "boolean"
+          },
+          "runner_alive": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reading_age_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Seconds since reading; simulation always reports zero, null before a reading."
+          }
+        },
+        "required": [
+          "level",
+          "score",
+          "predicted_score",
+          "early_warning",
+          "degraded",
+          "reasons",
+          "actions",
+          "executed",
+          "mode",
+          "ai",
+          "relay",
+          "buzzer",
+          "uptime_s",
+          "steps",
+          "errors",
+          "last_error",
+          "crashed",
+          "runner_alive",
+          "reading",
+          "reading_age_s"
+        ]
+      },
+      "HistoryRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "ts": {
+            "type": "number",
+            "description": "Unix seconds."
+          },
+          "source": {
+            "type": "string"
+          },
+          "gas_raw": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Raw gas ADC reading, not certified ppm; may contain an out-of-range value with a fault."
+          },
+          "temperature": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Temperature in degrees Celsius."
+          },
+          "humidity": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Relative humidity in percent."
+          },
+          "flame": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Digital flame signal; normal values are 0 or 1."
+          },
+          "faults": {
+            "type": "string",
+            "description": "Semicolon-separated fault codes (empty if none)."
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "SAFE",
+              "WARNING",
+              "CRITICAL"
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Normalized software risk score, not a calibrated probability of a real-world hazard.",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "predicted_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Normalized software risk score, not a calibrated probability of a real-world hazard.",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "source",
+          "gas_raw",
+          "temperature",
+          "humidity",
+          "flame",
+          "faults",
+          "level",
+          "score",
+          "predicted_score"
+        ]
+      },
+      "Alert": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "ts": {
+            "type": "number",
+            "description": "Unix seconds."
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "SAFE",
+              "WARNING",
+              "CRITICAL"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "ACKNOWLEDGED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "level",
+          "message",
+          "status"
+        ]
+      },
+      "PersonTrack": {
+        "type": "object",
+        "properties": {
+          "track_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "designation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "identified",
+              "identifying",
+              "unknown"
+            ]
+          },
+          "zones": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "seen_s": {
+            "type": "number"
+          },
+          "box": {
+            "type": "array",
+            "description": "Normalized [x, y, width, height] face box.",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          }
+        },
+        "required": [
+          "track_id",
+          "name",
+          "designation",
+          "status",
+          "zones",
+          "seen_s",
+          "box"
+        ]
+      },
+      "MonitorStatus": {
+        "type": "object",
+        "properties": {
+          "running": {
+            "type": "boolean"
+          },
+          "frames": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "process_ms": {
+            "type": "number"
+          },
+          "tracks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "camera_state": {
+            "type": "string",
+            "enum": [
+              "LIVE",
+              "STALE"
+            ]
+          }
+        },
+        "required": [
+          "running",
+          "frames",
+          "errors",
+          "last_error",
+          "process_ms",
+          "tracks",
+          "camera_state"
+        ]
+      },
+      "CameraStatus": {
+        "type": "object",
+        "properties": {
+          "running": {
+            "type": "boolean"
+          },
+          "frames": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failures": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "frame_age_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "stream_clients": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "running",
+          "frames",
+          "failures",
+          "frame_age_s",
+          "stream_clients"
+        ]
+      },
+      "People": {
+        "type": "object",
+        "description": "Optional camera and personnel subsystems. An empty list is not proof that a zone is unoccupied.",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonTrack"
+            }
+          },
+          "monitor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MonitorStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CameraStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "people",
+          "monitor",
+          "camera"
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "description": "Process/runner check only, not end-to-end safety health.",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "IngestRequest": {
+        "type": "object",
+        "description": "Only the listed numeric fields are accepted. Missing data enters the canonical parser as faults, not zeroes; send all four fields for a complete sample.",
+        "properties": {
+          "gas": {
+            "type": "number",
+            "description": "Raw ADC number; fractional or out-of-range input is represented as a reading fault."
+          },
+          "temp": {
+            "type": "number",
+            "description": "Temperature in degrees Celsius."
+          },
+          "hum": {
+            "type": "number",
+            "description": "Relative humidity percent."
+          },
+          "flame": {
+            "type": "number",
+            "description": "Digital signal, normally 0 or 1."
+          }
+        },
+        "additionalProperties": false
+      },
+      "IngestResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "commands": {
+            "type": "array",
+            "description": "Software commands drained from queue for the device; no delivery or physical actuation acknowledgement.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "ok",
+          "commands"
+        ]
+      },
+      "OpenAPIDocument": {
+        "type": "object",
+        "properties": {
+          "openapi": {
+            "type": "string"
+          },
+          "info": {
+            "type": "object"
+          },
+          "paths": {
+            "type": "object"
+          },
+          "components": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "openapi",
+          "info",
+          "paths",
+          "components"
+        ]
+      }
+    }
+  }
+}
