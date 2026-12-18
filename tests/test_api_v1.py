@@ -154,13 +154,15 @@ def test_history_empty_and_bounds_order_contract(env):
 
 def test_alert_filter_order_and_schema(env):
     a = env.storage.add_alert(1.0, "WARNING", "Synthetic test warning")
-    env.storage.add_alert(2.0, "CRITICAL", "Synthetic test critical")
+    env.storage.add_alert(2.0, "EARLY_WARNING", "Synthetic test prediction")
+    env.storage.add_alert(3.0, "CRITICAL", "Synthetic test critical")
     env.storage.acknowledge_alert(a)
     c = signed_in(env.app())
-    for query, n in (("", 2), ("?active=1", 1), ("?active=0", 2)):
+    for query, n in (("", 3), ("?active=1", 2), ("?active=0", 3)):
         v1 = assert_contract(c.get(API_PREFIX + "/alerts" + query), "/alerts")
         assert v1 == c.get("/api/alerts" + query).get_json()
         assert len(v1) == n and v1[0]["level"] == "CRITICAL"
+        assert v1[1]["level"] == "EARLY_WARNING"
 
 
 def test_people_optional_subsystems_and_populated_contract(env):

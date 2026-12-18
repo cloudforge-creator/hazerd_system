@@ -10,6 +10,6 @@ waitress>=3.0
 
 # Optional WhatsApp support: pip install -r requirements-notifications.txt
 
-# API contract verification (used by the normal pytest/CI suite)
+# API contract verification and offline telemetry schema validation
 jsonschema>=4.18,<5
 openapi-spec-validator>=0.7.2,<0.8

@@ -832,7 +832,8 @@
             "enum": [
               "SAFE",
               "WARNING",
-              "CRITICAL"
+              "CRITICAL",
+              "EARLY_WARNING"
             ]
           },
           "message": {

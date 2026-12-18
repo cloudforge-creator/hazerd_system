@@ -5,6 +5,7 @@ import os
 import sqlite3
 import threading
 import time
+from typing import Callable
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sensor_readings(
@@ -40,9 +41,10 @@ TABLES = {"sensor_readings", "hazard_events", "alerts", "system_events", "users"
 
 
 class Storage:
-    def __init__(self, path: str = ":memory:"):
+    def __init__(self, path: str = ":memory:", *, clock: Callable[[], float] | None = None):
         if path != ":memory:":
             os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        self.clock = clock
         self.lock = threading.RLock()
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
@@ -83,7 +85,7 @@ class Storage:
                             (alert_id,)).rowcount > 0
 
     def log_system(self, kind: str, detail: str = "") -> None:
-        self.execute("INSERT INTO system_events(ts,kind,detail) VALUES(?,?,?)", (time.time(), kind, detail))
+        self.execute("INSERT INTO system_events(ts,kind,detail) VALUES(?,?,?)", (self.clock() if self.clock is not None else time.time(), kind, detail))
 
     def recent_alerts(self, n: int = 50, active_only: bool = False) -> list:
         where = "WHERE status='ACTIVE' " if active_only else ""
