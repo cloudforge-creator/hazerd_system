@@ -172,7 +172,8 @@ jobs:
   full-evaluation:
     needs: [python-tests, deep-learning-tests, browser-tests, container-smoke]
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # Full C1-C5 reached the former 90-minute limit during C5 on hosted CI.
+    timeout-minutes: 240
     steps:
       - name: Checkout
         uses: actions/checkout@v4
